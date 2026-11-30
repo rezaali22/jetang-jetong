@@ -1,0 +1,7 @@
+Reviewed-Content-Hash: assets/images/loading/loading_01_mandi.svg 671d069f6ecabb320517054d0d6b653e3d874b4d
+Reviewed-Content-Hash: assets/images/loading/loading_02_angkot_ngetem.svg 4982b89b44603dd152ca2ef4e2fb06ed3bca02ff
+Reviewed-Content-Hash: assets/images/loading/loading_03_makeup.svg 2da9dd6c45002be06dac77f4f282a85aca6cc91e
+Reviewed-Content-Hash: assets/images/loading/loading_04_jongkok.svg 35f672bf04c0ffa1eb10c038a5e9c69c51a6e9fc
+Reviewed-Content-Hash: assets/images/loading/loading_05_usir_kucing.svg 8e15be0046f90c30e5e203b5263a882cc0ae47ea
+Reviewed-Content-Hash: assets/images/loading/loading_06_buka_pintu.svg 868f056e24ba28936f56b424fc2b26d0a09b6d0f
+Reviewed-Content-Hash: tools/asset-pipeline/make_loading_backgrounds.py c30f07fdbc324186819da8b65b847f559d6a84ee

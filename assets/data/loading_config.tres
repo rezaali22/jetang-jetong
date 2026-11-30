@@ -1,0 +1,49 @@
+[gd_resource type="Resource" script_class="LoadingConfig" format=3]
+
+[ext_resource type="Script" path="res://src/loading/loading_config.gd" id="1_cfg"]
+[ext_resource type="Script" path="res://src/loading/loading_entry.gd" id="2_entry"]
+[ext_resource type="Texture2D" path="res://assets/images/loading/loading_01_mandi.svg" id="3_bg1"]
+[ext_resource type="Texture2D" path="res://assets/images/loading/loading_02_angkot_ngetem.svg" id="4_bg2"]
+[ext_resource type="Texture2D" path="res://assets/images/loading/loading_03_makeup.svg" id="5_bg3"]
+[ext_resource type="Texture2D" path="res://assets/images/loading/loading_04_jongkok.svg" id="6_bg4"]
+[ext_resource type="Texture2D" path="res://assets/images/loading/loading_05_usir_kucing.svg" id="7_bg5"]
+[ext_resource type="Texture2D" path="res://assets/images/loading/loading_06_buka_pintu.svg" id="8_bg6"]
+
+[sub_resource type="Resource" id="Resource_mandi"]
+script = ExtResource("2_entry")
+background = ExtResource("3_bg1")
+text_id = "Lagi otw..."
+
+[sub_resource type="Resource" id="Resource_angkot"]
+script = ExtResource("2_entry")
+background = ExtResource("4_bg2")
+text_id = "Masih loading..."
+
+[sub_resource type="Resource" id="Resource_makeup"]
+script = ExtResource("2_entry")
+background = ExtResource("5_bg3")
+text_id = "Sabar ya..."
+
+[sub_resource type="Resource" id="Resource_jongkok"]
+script = ExtResource("2_entry")
+background = ExtResource("6_bg4")
+text_id = "Tunggu bentar ya..."
+
+[sub_resource type="Resource" id="Resource_kucing"]
+script = ExtResource("2_entry")
+background = ExtResource("7_bg5")
+text_id = "Sebentar..."
+
+[sub_resource type="Resource" id="Resource_pintu"]
+script = ExtResource("2_entry")
+background = ExtResource("8_bg6")
+text_id = "Udah siap?"
+
+[resource]
+script = ExtResource("1_cfg")
+entries = Array[ExtResource("2_entry")]([SubResource("Resource_mandi"), SubResource("Resource_angkot"), SubResource("Resource_makeup"), SubResource("Resource_jongkok"), SubResource("Resource_kucing"), SubResource("Resource_pintu")])
+text_default = "Loading..."
+indonesian_languages = PackedStringArray("id", "in")
+min_seconds = 5.0
+fade_seconds = 0.4
+font_size = 84

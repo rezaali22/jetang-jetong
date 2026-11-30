@@ -1,0 +1,15 @@
+Reviewed-Content-Hash: src/boot/boot_config.gd df44d3ee7121879d978eee736558b3b8367c6ad4
+Reviewed-Content-Hash: src/boot/boot_flow.gd 07ac05533eb395875f139c4fd006f73b359b7b35
+Reviewed-Content-Hash: src/boot/boot_screen.gd 73999a74caf61db82e90b678243b8c5d1e1dc1e8
+Reviewed-Content-Hash: src/boot/boot_sequence.gd 9e05c055a4821ec1772d1c0ab94305f3beafce54
+Reviewed-Content-Hash: src/boot/disclaimer_screen.gd 17c55f8b1b2330758efe5818baa7f2f7c39115eb
+Reviewed-Content-Hash: src/boot/studio_logo_screen.gd b058aa9df96612917a48340c3f74bca573d4e596
+Reviewed-Content-Hash: src/boot/temple_skyline.gd 9425a8f399f623be9460166b8f4d4e5cb5a5c497
+Reviewed-Content-Hash: src/boot/title_screen.gd c328c80368f39d4a7f199e8aacd8226f1b4d9605
+Reviewed-Content-Hash: src/core/app_quit.gd 6dbf2e1f996de69cf38ea729f893529ee484c644
+Reviewed-Content-Hash: src/core/jj_palette.gd c6f6b675428addaa4d3cddb31d00f514f8c9ff61
+Reviewed-Content-Hash: assets/data/boot_config.tres 5e31bf6c956d4028ea64784b05dde4c640ec3a1b
+Reviewed-Content-Hash: assets/audio/rah_creatives_sting.wav a3e09c04a9502c886a346bf913781f7d8603e8d9
+Reviewed-Content-Hash: assets/audio/start_kaget.wav e84e6e2d5178ccefd3643c5a652ef157615c9986
+Reviewed-Content-Hash: assets/audio/title_theme_loop.wav a862925827b55b775a168803a7be2bd1c90650b9
+Reviewed-Content-Hash: project.godot 5595e58f0594b18ee175974a950340b16635af45
