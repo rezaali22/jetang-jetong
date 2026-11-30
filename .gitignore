@@ -176,3 +176,21 @@ $RECYCLE.BIN/
 
 # === Windows download metadata (WSL) ===
 *:Zone.Identifier
+
+# === Android export and signing ===
+# Builds are produced by ./dev.sh apk; never commit them.
+*.apk
+*.aab
+*.idsig
+# Signing keys. A leaked release key lets anyone ship updates as this app.
+*.keystore
+*.jks
+# Godot's Gradle build template (Project > Install Android Build Template);
+# regenerated from the export templates.
+/android/
+
+# === Blender ===
+# Auto-saved backups next to every .blend.
+*.blend1
+*.blend2
+*.blend@
