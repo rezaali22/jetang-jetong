@@ -1,0 +1,5 @@
+Reviewed-Content-Hash: src/settings/account_screen.gd 84e9ad5d4ff44e8acc602a795c67cef6a1fedd4e
+Reviewed-Content-Hash: src/onboarding/onboarding_screen.gd 4f79bb706d401ef572bd8efbac49af3c80effdc8
+Reviewed-Content-Hash: src/auth/auth_service.gd b9a91a82f8031d491f5606a33ec46257e08fc2e5
+Reviewed-Content-Hash: src/auth/supabase_auth_service.gd 4f8de6f62e4049921d314e0a9d60725e3074741f
+Reviewed-Content-Hash: assets/data/menu_strings.csv 9544daac95a1c65704ba3d7996f826b01a729ef2

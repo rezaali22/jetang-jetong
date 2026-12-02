@@ -1,0 +1,5 @@
+Reviewed-Content-Hash: src/boot/studio_logo_screen.gd c2b13e91934a62671e24acb97fe5ac2bc68eae5e
+Reviewed-Content-Hash: src/boot/boot_config.gd d863aca6513d20cd7f15d88cd6f9e183757508c0
+Reviewed-Content-Hash: assets/data/boot_config.tres 2645bd08f760fe7f8a1625567339ca0259e9454e
+Reviewed-Content-Hash: assets/images/logo/rah_creatives_logo.svg dd8ebdbc97f7ee75696cf015c44f359f7b602423
+Reviewed-Content-Hash: assets/audio/rah_creatives_studio.mp3 f22d0d51628daac9e9997344e2d4abab8d68a40b

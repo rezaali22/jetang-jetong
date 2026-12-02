@@ -194,3 +194,23 @@ $RECYCLE.BIN/
 *.blend1
 *.blend2
 *.blend@
+
+# === JJGoogleSignIn Android plugin build (tools/android-plugins/build_google_sign_in.sh) ===
+# The wrapper and godot-lib are copied from the export templates on each build.
+/tools/android-plugins/jj-google-sign-in/libs/
+/tools/android-plugins/jj-google-sign-in/build/
+/tools/android-plugins/jj-google-sign-in/.gradle/
+/tools/android-plugins/jj-google-sign-in/gradle/
+/tools/android-plugins/jj-google-sign-in/gradlew
+/tools/android-plugins/jj-google-sign-in/gradlew.bat
+/tools/android-plugins/jj-google-sign-in/local.properties
+
+# === JJ support Android plugin build (tools/android-plugins/build_support.sh) ===
+/tools/android-plugins/jj-support/libs/
+/tools/android-plugins/jj-support/build/
+/tools/android-plugins/jj-support/.gradle/
+/tools/android-plugins/jj-support/.kotlin/
+/tools/android-plugins/jj-support/gradle/
+/tools/android-plugins/jj-support/gradlew
+/tools/android-plugins/jj-support/gradlew.bat
+/tools/android-plugins/jj-support/local.properties

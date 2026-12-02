@@ -1,0 +1,8 @@
+Reviewed-Content-Hash: src/auth/login_dialog.gd 563ef048d3b4c32fa771d2337191949c7948b71b
+Reviewed-Content-Hash: src/boot/title_screen.gd 78e71fc7115be2e679571a0e072e99311a2ff2ff
+Reviewed-Content-Hash: src/boot/boot_config.gd 06178daabdab3bd899f8215fc08aaea4a4f85946
+Reviewed-Content-Hash: src/boot/boot_sequence.gd 995798242ffb8495556179f37334fad62a00e260
+Reviewed-Content-Hash: src/menu/front_nav.gd 1d2f6c7386aadc6917aa1b386e20059a00f2a206
+Reviewed-Content-Hash: src/menu/menu_screen.gd 0fb1e4f4adb86dc3dcb7c6cea27a4ee2483c0c54
+Reviewed-Content-Hash: src/core/play_icon.gd 78e5c0c8d5253a51093e19af96ad3d8903e27f61
+Reviewed-Content-Hash: assets/data/auth_strings.csv c1b22f6b9259debc0512cbff9a5a02e7f6b8c548

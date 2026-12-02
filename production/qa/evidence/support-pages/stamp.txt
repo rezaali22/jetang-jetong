@@ -1,0 +1,5 @@
+Support pages (Settings > Dukungan), 2026-12-03, third pass
+Laid out after the design-canvas boards MasukanID/EN, PrivasiID/EN, SyaratID/EN, DonasiID/EN in the "Logo Jetang Jetong" design artifact.
+Rendered by Godot 4.7.2 --write-movie at 1280x720, frame 39. Content: local Postgres 16 copy of migrations 020000-040000 through a fake SupabaseApi; mock signed-in account dimas@gmail.com.
+The attach button is forced visible in 01/05: this WSL build has no file dialog, the phone build gets it from the JJImagePicker plugin.
+Not shown: touch scrolling, the keyboard lift, the photo picker and the Google Play sheet, which need a phone.

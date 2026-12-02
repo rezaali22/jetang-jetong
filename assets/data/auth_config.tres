@@ -1,0 +1,60 @@
+[gd_resource type="Resource" script_class="AuthConfig" format=3]
+
+[ext_resource type="Script" path="res://src/auth/auth_config.gd" id="1_cfg"]
+[ext_resource type="Texture2D" path="res://assets/images/characters/anak_peci.png" id="2_peci"]
+[ext_resource type="Texture2D" path="res://assets/images/characters/pria_iket.png" id="3_iket"]
+[ext_resource type="Texture2D" path="res://assets/images/characters/cewek_hoodie.png" id="4_hoodie"]
+[ext_resource type="Texture2D" path="res://assets/images/characters/cowok_jambul.png" id="5_jambul"]
+[ext_resource type="Texture2D" path="res://assets/images/characters/bocah_jahil.png" id="6_bocah"]
+[ext_resource type="Texture2D" path="res://assets/images/characters/bapak_kekar.png" id="7_kekar"]
+[ext_resource type="Texture2D" path="res://assets/images/characters/anak_cewek.png" id="8_cewek"]
+[ext_resource type="Texture2D" path="res://assets/images/characters/kakek_silat.png" id="9_kakek"]
+
+[resource]
+script = ExtResource("1_cfg")
+child_age = 0
+adult_age = 18
+oldest_age = 96
+nickname_min = 3
+nickname_max = 16
+password_min = 8
+blocked_words = PackedStringArray("anjing", "bangsat", "bajingan", "kontol", "memek", "ngentot", "jancok", "pepek", "goblok", "tolol", "fuck", "shit", "bitch")
+email_domain_fixes = {
+"gamil.com": "gmail.com",
+"gmai.com": "gmail.com",
+"gmail.co": "gmail.com",
+"gmail.con": "gmail.com",
+"gmal.com": "gmail.com",
+"gmial.com": "gmail.com",
+"gnail.com": "gmail.com",
+"hotmial.com": "hotmail.com",
+"icloud.con": "icloud.com",
+"outlok.com": "outlook.com",
+"yaho.com": "yahoo.com",
+"yahoo.con": "yahoo.com",
+"yahooo.com": "yahoo.com",
+"yhoo.com": "yahoo.com"
+}
+nickname_firsts = PackedStringArray("Bang", "Abang", "Mbak", "Mas", "Kang", "Neng", "Cak", "Uda", "Bli", "Kak", "Om", "Tante", "Pak", "Bu")
+nickname_seconds = PackedStringArray("Gorengan", "Seblak", "Cilok", "Bakso", "Cendol", "Martabak", "Klepon", "Cireng", "Batagor", "Kerupuk", "Rempeyek", "Lontong", "Ojol", "Angkot", "Bajaj", "Becak", "Sendal", "Sarung", "Kopi Susu", "Tahu Bulat")
+character_ids = PackedStringArray("anak_peci", "pria_iket", "cewek_hoodie", "cowok_jambul", "bocah_jahil", "bapak_kekar", "anak_cewek", "kakek_silat")
+character_textures = Array[Texture2D]([ExtResource("2_peci"), ExtResource("3_iket"), ExtResource("4_hoodie"), ExtResource("5_jambul"), ExtResource("6_bocah"), ExtResource("7_kekar"), ExtResource("8_cewek"), ExtResource("9_kakek")])
+spotlight_crop = {
+"bapak_kekar": 0.47
+}
+spotlight_crop_default = 0.62
+speaker_id = "pria_iket"
+terms_url = ""
+privacy_url = ""
+next_scene_path = "res://src/menu/menu_screen.tscn"
+swap_seconds = 0.3
+year_confirm_seconds = 0.5
+celebrate_seconds = 2.6
+welcome_back_seconds = 1.6
+supabase_url = "https://rtxmovdmmmrzomksplbl.supabase.co"
+supabase_publishable_key = "sb_publishable_czjKk28ezp4L4HaHrrU7wQ_NMDT_n70"
+google_web_client_id = "552273093140-god7aiimufguhv0ka9g720chmf91fjf0.apps.googleusercontent.com"
+use_mock = false
+mock_delay_seconds = 0.9
+mock_google_email = "pemain.uji@example.com"
+mock_google_name = "Dimas Pratama"

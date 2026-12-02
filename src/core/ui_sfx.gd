@@ -1,0 +1,91 @@
+## Button sounds for the whole game, run as the [code]UiSfx[/code]
+## autoload. Every [BaseButton] that enters the tree gets a sound on
+## [signal BaseButton.pressed], so screens need no sound code:
+##   - a big choice plays the "select" sound (mark it with [method mark]);
+##   - any other button plays a short click;
+##   - a button marked [constant Kind.NONE] stays silent (it plays its own).
+## Disabled buttons emit nothing, so they make no sound. Sounds go to the
+## SFX bus, so the Settings slider and the title's mute apply.
+##
+## Example:
+##   var go := PlayUi.button("UI_CONTINUE")
+##   UiSfxPlayer.mark(go, UiSfxPlayer.Kind.SELECT)
+class_name UiSfxPlayer
+extends Node
+
+enum Kind { CLICK, SELECT, NONE }
+
+const DEFAULT_CONFIG := "res://assets/data/ui_sound_config.tres"
+const META := &"ui_sfx"
+
+## Injected config; the default file is loaded when none is set.
+var config: UiSoundConfig
+
+var _voices: Array[AudioStreamPlayer] = []
+var _next: int = 0
+var _rng := RandomNumberGenerator.new()
+
+
+## Sets which sound [param button] makes.
+static func mark(button: BaseButton, kind: Kind) -> void:
+	button.set_meta(META, kind)
+
+
+## The sound [param button] makes (CLICK unless marked).
+static func kind_of(button: BaseButton) -> Kind:
+	return button.get_meta(META, Kind.CLICK) as Kind
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	if config == null:
+		config = load(DEFAULT_CONFIG)
+	_rng.randomize()
+	for i in maxi(1, config.voices):
+		var p := AudioStreamPlayer.new()
+		p.bus = GameSettings.SFX_BUS
+		add_child(p)
+		_voices.append(p)
+	get_tree().node_added.connect(_on_node_added)
+
+
+## Plays the sound of [param kind] now.
+func play(kind: Kind) -> void:
+	var stream: AudioStream
+	var volume := 0.0
+	var pitch := 1.0
+	match kind:
+		Kind.SELECT:
+			stream = config.select_sound
+			volume = config.select_volume_db
+		Kind.CLICK:
+			if config.click_sounds.is_empty():
+				return
+			stream = config.click_sounds[_rng.randi_range(0, config.click_sounds.size() - 1)]
+			volume = config.click_volume_db
+			pitch = 1.0 + _rng.randf_range(-config.click_pitch_jitter, config.click_pitch_jitter)
+		_:
+			return
+	if stream == null:
+		return
+	var p := _voices[_next]
+	_next = (_next + 1) % _voices.size()
+	p.stream = stream
+	p.volume_db = volume
+	p.pitch_scale = pitch
+	p.play()
+
+
+func _on_node_added(node: Node) -> void:
+	if node is BaseButton and not node.pressed.is_connected(_on_pressed):
+		node.pressed.connect(_on_pressed.bind(node))
+
+
+func _on_pressed(button: BaseButton) -> void:
+	play(kind_of(button))
+
+
+func _exit_tree() -> void:
+	for p in _voices:
+		p.stop()
+		p.stream = null

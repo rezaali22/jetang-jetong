@@ -52,6 +52,15 @@ Kerangka saja belum punya tantangan. Tantangan datang dengan minigame, sesudah f
 - [x] Layar disclaimer dwibahasa (Indonesia + Inggris)
 - [x] Layar logo studio (sementara "RAH Creatives")
 - [x] Layar judul: logo, siluet candi, "Klik untuk memulai"
+- [x] Layar judul versi prototipe: tombol "Klik untuk bermain", bahasa ID/EN, suara, pengaturan, versi dan studio (2026-12-02)
+- [x] Onboarding: tahun lahir (dekade lalu tahun) lalu nama tampilan dengan dadu (2026-12-02)
+- [x] Menu "pilih main": Main Sendiri dan Main Bareng (2026-12-02)
+- [x] Pengaturan: musik, efek suara, getaran, bahasa, kualitas grafis, akun, dukungan (2026-12-02)
+- [x] Lobi buat room dengan room tiruan dan bot; belum ada server (2026-12-02)
+- [x] Musik judul final: "Jetang Jetong! (Tema Judul)" city pop brass, loop 43,6 dtk (96 ketukan, 132 BPM) (2026-12-02)
+- [x] Loading versi prototipe: 4 adegan (kamar mandi "Udah otw...", ruang make up "Bentar lagi siap-siap...", kamar tidur "Bentar lagi otw...", depan rumah "Bentar lagi nyampe..."), teks ID/EN, progress bar; menggantikan 6 latar lama (2026-12-02)
+- [x] Musik loading "Jeda Sebentar" (23, lofi, loop 43,6 dtk) dan musik menu utama "Menu Utama" (02, loop 30,5 dtk) (2026-12-02)
+- [x] Suara tombol: pilihan besar "wuuung-weng" (27), tombol lain "pik!/pok!" (01/02) acak nada sedikit; "Klik untuk bermain" tetap efek "kaget" (2026-12-02)
 - [ ] Kerangka ronde: timer, skor, pindah ronde (minigame sementara)
 - [ ] Input sentuh dan layout mobile Android/iOS
 - [ ] Jalur aset Blender (.glb) ke Godot, dibuktikan dengan satu aset uji
@@ -66,7 +75,7 @@ Kerangka saja belum punya tantangan. Tantangan datang dengan minigame, sesudah f
 
 ## Out of scope
 - Isi minigame (ditunda: "isi minigame nanti")
-- Multiplayer, menu pengaturan, penyimpanan, iklan dan IAP *(guessed)*
+- Multiplayer sungguhan (server room), iklan dan IAP. Menu pengaturan dan lobi sudah dibuat (2026-12-02), room-nya masih tiruan.
 
 ## Build order
 1. Alur pembuka: disclaimer → logo studio → layar judul (membuktikan proyek Godot jalan, aset logo masuk, input sentuh)

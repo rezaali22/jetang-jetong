@@ -1,0 +1,12 @@
+Reviewed-Content-Hash: src/auth/auth_rules.gd 7a8a1c8e72278a1ac2aafa5964736f598caa7aeb
+Reviewed-Content-Hash: src/auth/auth_service.gd 7f91ae1cbd57a33bdd3dbdaeb5a7a18919638a14
+Reviewed-Content-Hash: src/auth/supabase_auth_service.gd 27614c26268be367a894ab22a896b9c9f1620491
+Reviewed-Content-Hash: src/auth/mock_auth_service.gd dc0f825078cc58d4182683a78f08a31748f63fad
+Reviewed-Content-Hash: src/auth/auth_services.gd 44bd8cfd0b9f8917ea07fe09582e534add1f18ec
+Reviewed-Content-Hash: src/auth/login_dialog.gd 21b46f2efb4a5de2ddb0e7c6c8a2f77374ade792
+Reviewed-Content-Hash: src/settings/settings_panel.gd 09716b8046282864ea4c819cf3b44f9ae903fe9b
+Reviewed-Content-Hash: src/settings/account_screen.gd 7b6ab27b09236a1660cbe310f4a5fec9be229bed
+Reviewed-Content-Hash: src/onboarding/onboarding_screen.gd 821a14f76eb51c1eb991a9cf63c375a79bc88cc4
+Reviewed-Content-Hash: src/boot/title_screen.gd 48b6d1999c9250bb5830d87fa40f82088dcaced2
+Reviewed-Content-Hash: src/menu/menu_screen.gd 476413b0eeb9b081616095f2c3c703af1a19b144
+Reviewed-Content-Hash: assets/data/menu_strings.csv f9ee8f62f8773508bd63fa3c21d5d6ea673e6f4e

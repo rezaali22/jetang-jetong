@@ -1,8 +1,9 @@
 [gd_resource type="Resource" script_class="BootConfig" format=3]
 
 [ext_resource type="Script" path="res://src/boot/boot_config.gd" id="1_cfg"]
-[ext_resource type="AudioStream" path="res://assets/audio/rah_creatives_sting.wav" id="2_sting"]
-[ext_resource type="AudioStream" path="res://assets/audio/title_theme_loop.wav" id="3_theme"]
+[ext_resource type="AudioStream" path="res://assets/audio/rah_creatives_studio.mp3" id="2_sting"]
+[ext_resource type="Texture2D" path="res://assets/images/logo/rah_creatives_logo.svg" id="5_logo"]
+[ext_resource type="AudioStream" path="res://assets/audio/title_theme_city_pop.mp3" id="3_theme"]
 [ext_resource type="AudioStream" path="res://assets/audio/start_kaget.wav" id="4_start"]
 
 [resource]
@@ -14,16 +15,18 @@ Pembajakan merugikan pemain, pengembang, dan semua pihak yang terlibat. Dukung k
 disclaimer_text_en = "Unauthorised copying, distribution or modification of any part of this game is prohibited. Piracy hurts players, developers and everyone involved. Support local creators by playing the official version."
 disclaimer_hold_seconds = 4.0
 studio_name = "RAH Creatives"
-studio_hold_seconds = 3.0
+studio_logo = ExtResource("5_logo")
+studio_hold_seconds = 2.4
 studio_sound = ExtResource("2_sting")
 studio_sound_volume_db = -2.0
-title_prompt = "Klik untuk memulai"
+title_prompt = "TITLE_PROMPT"
 title_prompt_blink_seconds = 1.2
+copyright_text = "© 2026 RAH Creatives"
 title_music = ExtResource("3_theme")
 title_music_volume_db = -4.0
 title_start_sound = ExtResource("4_start")
 title_start_sound_volume_db = 0.0
-next_scene_path = ""
+next_scene_path = "res://src/onboarding/onboarding_screen.tscn"
 fade_seconds = 0.9
 gap_seconds = 0.4
 allow_skip = true

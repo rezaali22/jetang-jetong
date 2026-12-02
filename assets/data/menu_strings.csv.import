@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://cbjbta24olc65"
+
+[deps]
+
+files=["res://assets/data/menu_strings.en.translation", "res://assets/data/menu_strings.id.translation"]
+
+source_file="res://assets/data/menu_strings.csv"
+dest_files=["res://assets/data/menu_strings.en.translation", "res://assets/data/menu_strings.id.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

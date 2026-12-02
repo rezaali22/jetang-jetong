@@ -1,0 +1,39 @@
+// Builds the JJGoogleSignIn Godot Android plugin (an AAR).
+// Run tools/android-plugins/build_google_sign_in.sh rather than Gradle directly:
+// it fetches godot-lib from the installed 4.7.2 export templates first.
+plugins {
+    id 'com.android.library' version '8.6.1'
+    id 'org.jetbrains.kotlin.android' version '2.1.21'
+}
+
+// Keep in step with addons/jj_google_sign_in/plugin.gd (_get_android_dependencies).
+ext.deps = [
+    'androidx.credentials:credentials:1.3.0',
+    'androidx.credentials:credentials-play-services-auth:1.3.0',
+    'com.google.android.libraries.identity.googleid:googleid:1.1.1',
+    'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1',
+]
+
+android {
+    namespace 'com.rahcreatives.jj.googlesignin'
+    compileSdk 36
+
+    defaultConfig {
+        minSdk 24
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+}
+
+dependencies {
+    // Provided by the game at runtime; only compiled against here.
+    compileOnly files('libs/godot-lib.template_debug.aar')
+    deps.each { implementation it }
+}

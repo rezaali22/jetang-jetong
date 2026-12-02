@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="UiSoundConfig" format=3]
+
+[ext_resource type="Script" path="res://src/core/ui_sound_config.gd" id="1_cfg"]
+[ext_resource type="AudioStream" path="res://assets/audio/ui/select_wung.mp3" id="2_select"]
+[ext_resource type="AudioStream" path="res://assets/audio/ui/click_alt.mp3" id="4_click_alt"]
+
+[resource]
+script = ExtResource("1_cfg")
+select_sound = ExtResource("2_select")
+select_volume_db = -4.0
+click_sounds = Array[AudioStream]([ExtResource("4_click_alt")])
+click_volume_db = -2.0
+click_pitch_jitter = 0.0
+voices = 4

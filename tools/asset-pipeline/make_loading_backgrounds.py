@@ -5,15 +5,22 @@ sits left of centre on a burst of rays; the top-right and the bottom stay
 quieter so "Now" / "Loading" text can be laid over them in the game.
 No text is baked in.
 
+The people are the game's cast: the 2D character stickers (RGBA PNG with an ink
+outline, written by build_characters.py --cutouts) embedded as base64 <image>
+elements, so each SVG stays self-contained. Godot's SVG importer renders them.
+
 Usage (from the project root):
-    python3 tools/asset-pipeline/make_loading_backgrounds.py [out_dir]
-Default out_dir: assets/images/loading
+    python3 tools/asset-pipeline/make_loading_backgrounds.py [out_dir] [--characters DIR]
+Default out_dir: assets/images/loading; default characters: assets/images/characters
 """
 
+import base64
 import math
 import os
 import random
+import struct
 import sys
+import zlib
 
 W, H = 1920, 1080
 
@@ -41,6 +48,91 @@ def svg(body: str) -> str:
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">\n'
         f"{body}\n</svg>\n"
     )
+
+
+# ---------------------------------------------------------------- cast stickers
+CHARACTERS_DIR = "assets/images/characters"
+
+
+def _read_rgba(path: str):
+    """Decode an 8-bit RGBA PNG (no interlace) to (w, h, bytearray)."""
+    d = open(path, "rb").read()
+    off, idat = 8, b""
+    while off < len(d):
+        ln, t = struct.unpack_from(">I4s", d, off)
+        body = d[off + 8:off + 8 + ln]
+        off += 12 + ln
+        if t == b"IHDR":
+            w, h, bd, ct = struct.unpack_from(">IIBB", body)
+            assert bd == 8 and ct == 6, f"{path}: need 8-bit RGBA"
+        elif t == b"IDAT":
+            idat += body
+    raw = zlib.decompress(idat)
+    stride, out, prev, p = w * 4, bytearray(), bytearray(w * 4), 0
+    for _ in range(h):
+        f = raw[p]
+        line = bytearray(raw[p + 1:p + 1 + stride])
+        p += 1 + stride
+        for i in range(stride):
+            a = line[i - 4] if i >= 4 else 0
+            b = prev[i]
+            c = prev[i - 4] if i >= 4 else 0
+            if f == 1:
+                line[i] = (line[i] + a) & 255
+            elif f == 2:
+                line[i] = (line[i] + b) & 255
+            elif f == 3:
+                line[i] = (line[i] + ((a + b) >> 1)) & 255
+            elif f == 4:
+                pa, pb, pc = abs(b - c), abs(a - c), abs(a + b - 2 * c)
+                line[i] = (line[i] + (a if pa <= pb and pa <= pc else (b if pb <= pc else c))) & 255
+        out += line
+        prev = line
+    return w, h, out
+
+
+def _png_rgba(w: int, h: int, px) -> bytes:
+    raw = b"".join(b"\x00" + bytes(px[y * w * 4:(y + 1) * w * 4]) for y in range(h))
+
+    def chunk(t, d):
+        return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)
+
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
+
+
+def actor(name: str, cx: float, bottom: float, height: float, crop=(0.0, 0.0, 1.0, 1.0), flip: bool = False) -> str:
+    """A cast sticker, cropped to `crop` (x0, y0, x1, y1 as fractions of the sticker),
+    drawn `height` px tall with its bottom edge centred on (cx, bottom)."""
+    w, h, px = _read_rgba(os.path.join(CHARACTERS_DIR, name + ".png"))
+    x0, y0 = int(crop[0] * w), int(crop[1] * h)
+    x1, y1 = int(round(crop[2] * w)), int(round(crop[3] * h))
+    cw, ch = x1 - x0, y1 - y0
+    sub = bytearray()
+    for y in range(y0, y1):
+        sub += px[4 * (y * w + x0):4 * (y * w + x1)]
+    data = base64.b64encode(_png_rgba(cw, ch, sub)).decode()
+    dh = height
+    dw = height * cw / ch
+    x, y = cx - dw / 2, bottom - dh
+    tf = f' transform="translate({2 * cx:.1f} 0) scale(-1 1)"' if flip else ""
+    return (f'<image x="{x:.1f}" y="{y:.1f}" width="{dw:.1f}" height="{dh:.1f}" preserveAspectRatio="none"{tf} '
+            f'href="data:image/png;base64,{data}"/>')
+
+
+def music_note(x: float, y: float, s: float = 1.0) -> str:
+    return (f'<g transform="translate({x} {y}) scale({s})"><path d="M 0 0 L 0 -60 L 34 -70 L 34 -14" fill="none" stroke="{INK}" stroke-width="16" stroke-linejoin="round"/>'
+            f'<path d="M 0 0 L 0 -60 L 34 -70 L 34 -14" fill="none" stroke="{WHITE}" stroke-width="7" stroke-linejoin="round"/>'
+            f'<ellipse cx="-10" cy="0" rx="16" ry="12" fill="{WHITE}" {THIN}/><ellipse cx="24" cy="-12" rx="16" ry="12" fill="{WHITE}" {THIN}/></g>')
+
+
+def sandal(x: float, y: float, rot: float) -> str:
+    """Flying sandal jepit, sole facing us."""
+    return (f'<g transform="translate({x} {y}) rotate({rot})">'
+            f'<rect x="-42" y="-95" width="84" height="190" rx="40" fill="{BLUE}" {OUT}/>'
+            f'<rect x="-30" y="-82" width="60" height="164" rx="30" fill="{WHITE}" stroke="none" opacity="0.35"/>'
+            f'<path d="M -30 -10 L 0 -62 L 30 -10" fill="none" stroke="{INK}" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>'
+            f'<path d="M -30 -10 L 0 -62 L 30 -10" fill="none" stroke="{RED}" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></g>')
 
 
 def rect_bg(color: str) -> str:
@@ -504,33 +596,25 @@ WOOD = "#a0662f"
 
 
 def mandi() -> str:
-    """Says "otw" on the phone while still in the bathroom, shampoo on his head."""
+    """Cowok jambul texts "otw" while still soaking in the bak mandi, shampoo on his pompadour."""
     b = [rect_bg(TILE)]
     for x in range(0, W + 1, 120):
         b.append(f'<path d="M {x} 0 L {x} {H}" stroke="#8fd0c8" stroke-width="6"/>')
     for y in range(0, H + 1, 120):
         b.append(f'<path d="M 0 {y} L {W} {y}" stroke="#8fd0c8" stroke-width="6"/>')
     b.append(burst(620, 470, 430, 330, 14, YEL, rot=0.1))
-    # Torso.
-    b.append(f'<path d="M 420 1080 L 440 730 Q 460 650 620 650 Q 780 650 800 730 L 820 1080 Z" fill="{SKIN}" {OUT}/>')
-    b.append(f'<path d="M 560 780 q 20 14 40 0 M 640 780 q 20 14 40 0" fill="none" {THIN}/>')
-    # Arm up with the gayung, pouring over the head.
-    b.append(limb("M 770 700 L 890 560 L 850 390", SKIN, 46))
-    b.append(f'<path d="M 700 310 q 40 120 -20 210" fill="none" stroke="#7fc6f2" stroke-width="40" stroke-linecap="round" opacity="0.85"/>')
-    b.append(f'<g transform="rotate(-35 820 350)"><rect x="740" y="300" width="150" height="110" rx="22" fill="{PINK}" {OUT}/>'
-             f'<rect x="885" y="335" width="90" height="30" rx="14" fill="{PINK}" {OUT}/></g>')
-    # Head with shampoo foam, singing.
-    b.append(head(620, 500, 130, mouth="open", hair_style="none", eye_style="closed"))
-    for x, y, r in ((520, 380, 50), (580, 345, 60), (660, 350, 55), (720, 390, 45), (620, 330, 40), (480, 420, 32)):
+    # Him up to the shoulders; the bak mandi hides the rest.
+    b.append(actor("cowok_jambul", 640, 850, 420, crop=(0.0, 0.0, 1.0, 0.42)))
+    # Shampoo foam piled on the pompadour, drips running down.
+    for x, y, r in ((585, 450, 38), (640, 425, 48), (700, 440, 42), (548, 486, 28), (742, 478, 30), (668, 402, 30)):
         b.append(f'<circle cx="{x}" cy="{y}" r="{r}" fill="{WHITE}" {THIN}/>')
-    for x, y in ((520, 560), (735, 470), (690, 590)):
+    for x, y in ((500, 560), (790, 540), (770, 660)):
         b.append(f'<path d="M {x} {y} q -14 24 0 34 q 14 -10 0 -34 Z" fill="#7fc6f2" {THIN}/>')
-    # Other arm holding the phone close, chat bubbles on the screen.
-    b.append(limb("M 470 700 L 340 650 L 380 540", SKIN, 46))
-    b.append(f'<rect x="300" y="400" width="120" height="190" rx="18" fill="{INK}"/>')
-    b.append(f'<rect x="312" y="418" width="96" height="150" rx="8" fill="{TEAL}"/>')
-    b.append(f'<rect x="322" y="430" width="60" height="26" rx="12" fill="{WHITE}"/>')
-    b.append(f'<rect x="340" y="470" width="58" height="26" rx="12" fill="{YEL}"/>')
+    # Phone propped against the wall by the tub, "otw" already sent.
+    b.append(f'<g transform="rotate(-8 380 700)"><rect x="320" y="600" width="120" height="190" rx="18" fill="{INK}"/>'
+             f'<rect x="332" y="618" width="96" height="150" rx="8" fill="{TEAL}"/>'
+             f'<rect x="342" y="630" width="60" height="26" rx="12" fill="{WHITE}"/>'
+             f'<rect x="360" y="670" width="58" height="26" rx="12" fill="{YEL}"/></g>')
     # Bak mandi in front, tiled, with soap and a toothbrush cup.
     b.append(f'<rect x="250" y="830" width="880" height="260" fill="#3d9be0" {OUT}/>')
     for x in range(250, 1130, 110):
@@ -542,11 +626,15 @@ def mandi() -> str:
     b.append(f'<path d="M 1050 700 L 1040 610 M 1080 700 L 1095 620" stroke="{INK}" stroke-width="12" stroke-linecap="round"/>')
     for x, y, r in ((980, 600, 26), (1040, 520, 18), (930, 470, 14), (1180, 660, 22)):
         b.append(f'<circle cx="{x}" cy="{y}" r="{r}" fill="none" stroke="{WHITE}" stroke-width="7"/>')
+    # Suds spilling over the rim in front of him.
+    for x, y, r in ((520, 808, 26), (566, 798, 36), (618, 790, 42), (672, 796, 38), (722, 806, 30), (764, 812, 22)):
+        b.append(f'<circle cx="{x}" cy="{y}" r="{r}" fill="{WHITE}" {THIN}/>')
     return svg("\n".join(b))
 
 
 def angkot_ngetem() -> str:
-    """Parked angkot waiting to fill up: driver asleep, kenek calling, one bored passenger."""
+    """Parked angkot waiting to fill up: bapak kekar humming at the wheel, anak peci as kenek
+    calling, anak cewek the one bored passenger."""
     b = [rays(660, 520, 30, YEL, ORANGE)]
     b.append(f'<circle cx="1650" cy="180" r="110" fill="{WHITE}" opacity="0.5"/>')
     b.append(f'<rect x="0" y="930" width="{W}" height="150" fill="#4b4f63" {OUT}/>')
@@ -558,28 +646,26 @@ def angkot_ngetem() -> str:
     b.append(f'<rect x="260" y="760" width="870" height="40" fill="{YEL}" stroke="{INK}" stroke-width="6"/>')
     for x0 in (300, 520, 740):
         b.append(f'<rect x="{x0}" y="470" width="190" height="200" rx="16" fill="#bfe9ff" {OUT}/>')
-    # One bored passenger.
-    b.append(head(615, 590, 58, skin=SKIN2, mouth="flat", hair_style="bun", eye_style="half"))
-    # Driver asleep at the front window.
+    # One bored passenger: anak cewek, framed by the middle window.
+    b.append(actor("anak_cewek", 615, 670, 150, crop=(0.0, 0.0, 1.0, 0.5)))
+    b.append(f'<rect x="520" y="470" width="190" height="200" rx="16" fill="none" {OUT}/>')
+    # Bapak kekar at the wheel, humming dangdut while he waits.
     b.append(f'<path d="M 970 470 L 1040 470 L 1080 640 L 970 640 Z" fill="#bfe9ff" {OUT}/>')
-    b.append(head(1010, 560, 56, skin=SKIN, mouth="snore", hair_style="spiky", eye_style="closed"))
-    b.append(zzz(1080, 420, 1.2))
-    # Kenek outside the back, arm up, calling passengers.
-    b.append(limb("M 180 640 L 110 540 L 120 440", SKIN2, 32))
-    b.append(f'<path d="M 170 620 L 175 820" stroke="{INK}" stroke-width="110" stroke-linecap="round"/>')
-    b.append(f'<path d="M 170 620 L 175 820" stroke="{RED}" stroke-width="90" stroke-linecap="round"/>')
-    b.append(limb("M 150 830 L 140 920", "#3a3f8f", 40))
-    b.append(limb("M 200 830 L 215 920", "#3a3f8f", 40))
-    b.append(head(175, 530, 72, skin=SKIN2, mouth="open", hair_style="spiky", look=(-0.6, 0)))
+    b.append(actor("bapak_kekar", 1015, 640, 125, crop=(0.28, 0.0, 0.74, 0.32)))
+    b.append(f'<path d="M 970 470 L 1040 470 L 1080 640 L 970 640 Z" fill="none" {OUT}/>')
+    b.append(music_note(1100, 420, 0.9))
+    b.append(music_note(1170, 340, 0.7))
+    # Anak peci as kenek outside the back, calling passengers.
+    b.append(actor("anak_peci", 160, 930, 500))
     for k in range(3):
-        b.append(f'<path d="M {80 - k * 10} {470 + k * 45} L {40 - k * 10} {455 + k * 45}" stroke="{WHITE}" stroke-width="12" stroke-linecap="round"/>')
+        b.append(f'<path d="M {70 - k * 10} {480 + k * 40} L {30 - k * 10} {465 + k * 40}" stroke="{WHITE}" stroke-width="12" stroke-linecap="round"/>')
     for x in (420, 980):
         b.append(f'<circle cx="{x}" cy="910" r="90" fill="{INK}"/><circle cx="{x}" cy="910" r="42" fill="{GREY}" {THIN}/>')
     return svg("\n".join(b))
 
 
 def makeup() -> str:
-    """Halfway through her make-up: one eyebrow drawn, one still missing."""
+    """Cewek hoodie at the make-up table, glaring at whoever is rushing her."""
     b = [rect_bg(PINK)]
     for y in range(40, H, 120):
         for x in range(40, W, 120):
@@ -592,28 +678,9 @@ def makeup() -> str:
     b.append(f'<ellipse cx="1080" cy="430" rx="230" ry="300" fill="{YEL}" {OUT}/>')
     b.append(f'<ellipse cx="1080" cy="430" rx="190" ry="260" fill="#cdeff7" {THIN}/>')
     b.append(f'<path d="M 990 300 L 1060 230 M 1000 370 L 1110 260" stroke="{WHITE}" stroke-width="18" stroke-linecap="round"/>')
-    # Long hair behind.
-    b.append(f'<path d="M 440 520 Q 420 300 600 290 Q 780 300 760 520 L 790 830 L 410 830 Z" fill="{INK}" {OUT}/>')
-    # Shoulders and blouse.
-    b.append(f'<path d="M 400 1080 L 420 780 Q 450 700 600 700 Q 750 700 780 780 L 800 1080 Z" fill="{TEAL}" {OUT}/>')
-    # Face: one brow drawn and lashes, the other side bare.
-    b.append(f'<circle cx="600" cy="500" r="140" fill="{SKIN}" {OUT}/>')
-    b.append(f'<path d="M 470 430 Q 520 330 650 360 Q 600 380 560 440 Z" fill="{INK}"/>')
-    for side, done in ((-1, True), (1, False)):
-        ex, ey = 600 + side * 52, 490
-        b.append(f'<ellipse cx="{ex}" cy="{ey}" rx="28" ry="34" fill="{WHITE}" {THIN}/>')
-        b.append(f'<circle cx="{ex + 10}" cy="{ey + 4}" r="14" fill="{INK}"/>')
-        if done:
-            b.append(f'<path d="M {ex - 34} {ey - 52} Q {ex} {ey - 76} {ex + 34} {ey - 56}" fill="none" stroke="{INK}" stroke-width="12" stroke-linecap="round"/>')
-            for k in range(3):
-                b.append(f'<path d="M {ex - 24 + k * 16} {ey - 30} l -6 -18" stroke="{INK}" stroke-width="6" stroke-linecap="round"/>')
-            b.append(f'<circle cx="{ex - 10}" cy="{ey + 60}" r="22" fill="{RED}" opacity="0.45"/>')
-    b.append(f'<path d="M 560 580 Q 600 610 640 580 Q 600 600 560 580 Z" fill="{RED}" {THIN}/>')
-    b.append(sweat(745, 420, 0.8))
-    # Hand with the brush at the bare brow.
-    b.append(limb("M 760 790 L 840 650 L 720 450", SKIN, 44))
-    b.append(f'<path d="M 720 450 L 640 420" stroke="{INK}" stroke-width="22" stroke-linecap="round"/>')
-    b.append(f'<path d="M 720 450 L 640 420" stroke="{RED}" stroke-width="10" stroke-linecap="round"/>')
+    # Her, from the waist up; the table hides the rest.
+    b.append(actor("cewek_hoodie", 600, 880, 540, crop=(0.0, 0.0, 1.0, 0.62)))
+    b.append(sweat(790, 420, 0.8))
     # Table full of make-up.
     b.append(f'<rect x="120" y="840" width="1240" height="260" fill="{WHITE}" {OUT}/>')
     b.append(f'<rect x="120" y="840" width="1240" height="40" fill="{CREAM}" {OUT}/>')
@@ -631,32 +698,25 @@ def makeup() -> str:
 
 
 def jongkok() -> str:
-    """Squatting by the road so long a cobweb grew and a snail overtook him."""
+    """Bocah jahil waited by the pole so long a cobweb grew on him and a snail overtook him."""
     b = [rays(600, 520, 28, ORANGE, YEL)]
     b.append(f'<rect x="0" y="880" width="{W}" height="200" fill="#bfbfbf" {OUT}/>')
     for x in range(0, W, 160):
         b.append(f'<path d="M {x} 880 L {x} 1080" stroke="{GREY}" stroke-width="6"/>')
-    # Electricity pole with the cobweb.
+    # Electricity pole.
     b.append(f'<rect x="170" y="0" width="70" height="880" fill="{GREY}" {OUT}/>')
     b.append(f'<rect x="120" y="120" width="170" height="30" fill="{GREY}" {THIN}/>')
+    # Him, standing there with his slingshot.
+    b.append(actor("bocah_jahil", 590, 915, 470))
+    # Cobweb from the pole across his hair.
     for k in range(5):
-        b.append(f'<path d="M 240 {300 + k * 40} L {470 + k * 8} {420 + k * 12}" stroke="{WHITE}" stroke-width="4"/>')
+        b.append(f'<path d="M 240 {300 + k * 40} L {540 + k * 10} {470 + k * 14}" stroke="{WHITE}" stroke-width="4"/>')
     for k in range(4):
-        b.append(f'<path d="M 240 {310 + k * 50} Q {320 + k * 40} {360 + k * 30} {360 + k * 30} {420 + k * 10}" fill="none" stroke="{WHITE}" stroke-width="3"/>')
-    # Squatting, front view: knees up, arms over the knees.
-    b.append(limb("M 470 900 L 440 720 L 590 830", "#3a3f8f", 60))
-    b.append(limb("M 710 900 L 740 720 L 590 830", "#3a3f8f", 60))
-    for x in (460, 720):
-        b.append(f'<ellipse cx="{x}" cy="915" rx="60" ry="24" fill="{INK}"/>')
-    b.append(f'<ellipse cx="590" cy="700" rx="125" ry="140" fill="{RED}" {OUT}/>')
-    b.append(limb("M 500 640 L 430 710 L 470 800", SKIN2, 40))
-    b.append(limb("M 680 640 L 750 710 L 720 800", SKIN2, 40))
-    b.append(f'<rect x="690" y="770" width="60" height="100" rx="10" fill="{INK}"/>')
-    b.append(head(590, 500, 115, skin=SKIN2, mouth="flat", hair_style="spiky", eye_style="half"))
+        b.append(f'<path d="M 240 {310 + k * 50} Q {330 + k * 45} {380 + k * 30} {400 + k * 40} {440 + k * 14}" fill="none" stroke="{WHITE}" stroke-width="3"/>')
     # Flies circling his head.
-    for x, y in ((470, 330), (720, 360), (650, 300)):
+    for x, y in ((480, 410), (730, 430), (650, 370)):
         b.append(f'<circle cx="{x}" cy="{y}" r="10" fill="{INK}"/><ellipse cx="{x - 8}" cy="{y - 12}" rx="10" ry="6" fill="{WHITE}" opacity="0.8"/><ellipse cx="{x + 8}" cy="{y - 12}" rx="10" ry="6" fill="{WHITE}" opacity="0.8"/>')
-    b.append(f'<path d="M 470 330 q 120 -80 250 30" fill="none" stroke="{INK}" stroke-width="4" stroke-dasharray="10 12"/>')
+    b.append(f'<path d="M 480 410 q 120 -80 250 30" fill="none" stroke="{INK}" stroke-width="4" stroke-dasharray="10 12"/>')
     # Snail passing him.
     b.append(f'<path d="M 860 900 L 1000 900 Q 1010 880 990 870 L 870 870 Z" fill="#d9a066" {THIN}/>')
     b.append(f'<circle cx="930" cy="840" r="45" fill="{ORANGE}" {OUT}/>')
@@ -667,7 +727,7 @@ def jongkok() -> str:
 
 
 def usir_kucing() -> str:
-    """Bapak in singlet and sarung chasing off a cat using his plant pot as a toilet."""
+    """Kakek silat glaring at a cat using his plant pot as a toilet, his sandal already flying."""
     b = [rect_bg("#9fdcf0")]
     b.append(f'<rect x="0" y="560" width="{W}" height="320" fill="{WOOD}" {OUT}/>')
     for x in range(0, W, 100):
@@ -691,29 +751,16 @@ def usir_kucing() -> str:
     b.append(sweat(880, 590, 0.6))
     for x in (930, 980, 1030):
         b.append(f'<path d="M {x} 760 q -20 -30 0 -60 t 0 -60" fill="none" stroke="#7ab34a" stroke-width="10" stroke-linecap="round"/>')
-    # Bapak: singlet, checked sarung, broom raised.
-    b.append(f'<path d="M 300 1080 L 320 820 L 520 820 L 540 1080 Z" fill="{TEAL}" {OUT}/>')
-    for x in range(330, 530, 40):
-        b.append(f'<path d="M {x} 830 L {x + 6} 1080" stroke="{NAVY}" stroke-width="8"/>')
-    for y in range(860, 1080, 50):
-        b.append(f'<path d="M 320 {y} L 535 {y}" stroke="{NAVY}" stroke-width="8"/>')
-    b.append(f'<path d="M 330 830 L 340 640 Q 350 590 420 590 Q 500 590 510 640 L 515 830 Z" fill="{WHITE}" {OUT}/>')
-    b.append(limb("M 490 640 L 590 560 L 620 420", SKIN2, 42))
-    b.append(f'<path d="M 620 430 L 700 260" stroke="{INK}" stroke-width="22" stroke-linecap="round"/>')
-    b.append(f'<path d="M 620 430 L 700 260" stroke="{BROWN}" stroke-width="12" stroke-linecap="round"/>')
-    for k in range(9):
-        a = -1.9 + k * 0.12
-        b.append(f'<path d="M 700 260 L {700 + 200 * math.cos(a):.0f} {260 + 200 * math.sin(a):.0f}" stroke="#d9a066" stroke-width="7" stroke-linecap="round"/>')
-    b.append(limb("M 360 640 L 280 720 L 300 800", SKIN2, 42))
-    b.append(head(420, 500, 110, skin=SKIN2, mouth="open", hair_style="peci", angry=True, look=(0.8, 0.2)))
-    # Swing arcs behind the broom.
-    for k, r in enumerate((260, 310)):
-        b.append(f'<path d="M {620 - r * 0.2:.0f} {430 - r:.0f} A {r} {r} 0 0 1 {620 + r * 0.95:.0f} {430 - r * 0.3:.0f}" fill="none" stroke="{WHITE}" stroke-width="{12 - k * 4}" stroke-linecap="round"/>')
+    # Kakek silat, glaring.
+    b.append(actor("kakek_silat", 400, 1060, 690))
+    # His sandal jepit already on its way to the cat.
+    b.append(speed_lines(470, 640, 590, 560, 4, 70, 11, WHITE))
+    b.append(sandal(640, 520, 40))
     return svg("\n".join(b))
 
 
 def buka_pintu() -> str:
-    """Husband ready to go, opening the door: "already ready?" """
+    """Pria iket at the door asking "already ready?", his own shirt still unbuttoned."""
     b = [rect_bg(CREAM), kawung_defs("#e0c99a", 0.8)]
     b.append(burst(620, 480, 420, 320, 14, YEL, rot=0.05))
     # Wall clock.
@@ -724,22 +771,9 @@ def buka_pintu() -> str:
     b.append(f'<rect x="390" y="130" width="420" height="950" fill="{NAVY}" {OUT}/>')
     b.append(f'<polygon points="390,130 520,190 520,1020 390,1080" fill="#c98f4a" {OUT}/>')
     b.append(f'<circle cx="500" cy="620" r="14" fill="{YEL}" {THIN}/>')
-    # Him leaning in: batik shirt, peci, keys up, checking the watch.
-    b.append(f'<path d="M 560 1080 L 580 760 Q 610 680 720 680 Q 830 680 850 760 L 880 1080 Z" fill="{YEL}" {OUT}/>')
-    for y in range(730, 1080, 60):
-        for x in range(600, 860, 60):
-            b.append(f'<path d="M {x} {y} l 18 18 l -18 18 l -18 -18 Z" fill="{BROWN}" opacity="0.7"/>')
-    b.append(limb("M 820 730 L 920 640 L 960 520", SKIN, 42))
-    b.append(f'<rect x="935" y="560" width="50" height="32" rx="8" fill="{INK}"/><rect x="943" y="566" width="34" height="20" rx="4" fill="{TEAL}"/>')
-    b.append(limb("M 600 730 L 520 650 L 560 520", SKIN, 42))
-    b.append(f'<circle cx="560" cy="470" r="36" fill="none" stroke="{INK}" stroke-width="18"/>')
-    b.append(f'<circle cx="560" cy="470" r="36" fill="none" stroke="{YEL}" stroke-width="8"/>')
-    b.append(f'<g transform="rotate(-20 560 430)"><rect x="545" y="350" width="26" height="80" rx="6" fill="{GREY}" {THIN}/>'
-             f'<rect x="580" y="370" width="22" height="64" rx="6" fill="{GREY}" {THIN}/></g>')
-    for k in range(3):
-        b.append(f'<path d="M {480 - k * 14} {440 + k * 26} l -30 -8" stroke="{INK}" stroke-width="8" stroke-linecap="round"/>')
-    b.append(head(720, 520, 120, mouth="open", hair_style="peci", look=(-0.8, 0)))
-    b.append(sweat(860, 440))
+    # Him in the doorway, grinning, shirt still open.
+    b.append(actor("pria_iket", 640, 1100, 800))
+    b.append(sweat(790, 380))
     b.append(question_mark(920, 260, 1.1))
     return svg("\n".join(b))
 
@@ -765,7 +799,13 @@ EXTRA_SCENES = [
 
 
 def main() -> None:
-    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    global CHARACTERS_DIR
+    argv = sys.argv[1:]
+    if "--characters" in argv:
+        i = argv.index("--characters")
+        CHARACTERS_DIR = argv[i + 1]
+        del argv[i:i + 2]
+    args = [a for a in argv if not a.startswith("--")]
     out_dir = args[0] if args else "assets/images/loading"
     os.makedirs(out_dir, exist_ok=True)
     scenes = SCENES + (EXTRA_SCENES if "--extra" in sys.argv else [])

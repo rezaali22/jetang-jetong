@@ -111,6 +111,11 @@ build_assets() {
     res://assets/images/logo/jetang_jetong_logo_clear.png 2>&1 | grep -q "err 0" \
     || fail "logo keying failed"
   ok "assets/images/logo/jetang_jetong_logo_clear.png"
+
+  say "App icons from the wordmark"
+  "$GODOT_BIN" --headless --path . -s res://tools/asset-pipeline/make_app_icon.gd 2>&1 \
+    | grep -c "err 0" | grep -qx 3 || fail "app icon build failed"
+  ok "assets/images/logo/app_icon*.png"
 }
 
 cmd_build() {
@@ -175,12 +180,22 @@ adb_path() {
 APK="build/android/jetang-jetong-debug.apk"
 PACKAGE="com.rahcreatives.jetangjetong"
 
+GOOGLE_AAR="addons/jj_google_sign_in/bin/jj-google-sign-in-release.aar"
+
 cmd_apk() {
   cmd_import
-  say "Exporting Android debug APK"
+  if [[ ! -f "$GOOGLE_AAR" ]]; then
+    say "Building the Google sign-in plugin"
+    tools/android-plugins/build_google_sign_in.sh
+  fi
+  say "Exporting Android debug APK (Gradle build)"
   mkdir -p "$(dirname "$APK")"
+  rm -f "$APK"
+  # The Gradle build needs Godot's template in android/build (gitignored).
+  local install=()
+  [[ -d android/build ]] || install=(--install-android-build-template)
   local out
-  out="$("$GODOT_BIN" --headless --path . --export-debug "Android" "$APK" 2>&1 || true)"
+  out="$("$GODOT_BIN" --headless --path . "${install[@]}" --export-debug "Android" "$APK" 2>&1 || true)"
   if [[ ! -f "$APK" ]] || grep -E "^ERROR|SCRIPT ERROR" <<<"$out"; then
     echo "$out" | tail -20
     fail "APK export failed"

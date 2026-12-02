@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="LobbyConfig" format=3]
+
+[ext_resource type="Script" path="res://src/lobby/lobby_config.gd" id="1_cfg"]
+
+[resource]
+script = ExtResource("1_cfg")
+max_players = 8
+min_players = 2
+round_options = PackedInt32Array(3, 5, 7, 9)
+default_round_index = 1
+minutes_per_round = 2.0
+code_alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+code_length = 4
+mock_bot_names = PackedStringArray("Sari", "Budi", "Ucok", "Rara", "Joko", "Intan", "Asep", "Neng")
+mock_bot_count = 3
+mock_join_seconds = Vector2(0.6, 1.4)
+mock_ready_seconds = Vector2(0.8, 2)
+mock_slow_ready_seconds = 6.0

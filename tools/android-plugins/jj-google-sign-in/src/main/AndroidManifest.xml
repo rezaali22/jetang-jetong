@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Godot Android plugin v2: registers the JJGoogleSignIn singleton. -->
+        <meta-data
+            android:name="org.godotengine.plugin.v2.JJGoogleSignIn"
+            android:value="com.rahcreatives.jj.googlesignin.JJGoogleSignIn" />
+    </application>
+</manifest>

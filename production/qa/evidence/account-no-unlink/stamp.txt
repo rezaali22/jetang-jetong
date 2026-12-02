@@ -1,0 +1,4 @@
+Reviewed-Content-Hash: src/settings/account_screen.gd 122419d65929ba471ad51e34714f5f92034cf354
+Reviewed-Content-Hash: src/auth/auth_service.gd 4837839bd268798e302934916fa0601617ef129e
+Reviewed-Content-Hash: src/auth/mock_auth_service.gd 4ed17cc184f855e0ba2c7b30991286637b68df67
+Reviewed-Content-Hash: assets/data/menu_strings.csv e72a97c360f4219b9c685b04ed3581f1489f9f33

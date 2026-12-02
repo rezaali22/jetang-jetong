@@ -1,0 +1,15 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/menu/menu_screen.gd" id="1_screen"]
+[ext_resource type="AudioStream" path="res://assets/audio/menu_theme_city_pop.mp3" id="2_music"]
+
+[node name="MenuScreen" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_screen")
+music = ExtResource("2_music")
+music_volume_db = -6.0

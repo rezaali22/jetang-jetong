@@ -11,9 +11,20 @@ config_version=5
 [application]
 
 config/name="Jetang Jetong"
+config/version="0.1.0"
 run/main_scene="res://src/boot/boot_sequence.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
-config/icon="res://assets/images/logo/jetang_jetong_badge.png"
+boot_splash/bg_color=Color(0.95686275, 0.94509804, 0.91764706, 1)
+boot_splash/show_image=false
+config/icon="res://assets/images/logo/app_icon.png"
+
+[autoload]
+
+UiSfx="*res://src/core/ui_sfx.gd"
+
+[debug]
+
+file_logging/enable_file_logging=true
 
 [display]
 
@@ -21,6 +32,14 @@ window/size/viewport_width=1280
 window/size/viewport_height=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/jj_google_sign_in/plugin.cfg", "res://addons/jj_support/plugin.cfg")
+
+[internationalization]
+
+locale/translations=PackedStringArray("res://assets/data/auth_strings.en.translation", "res://assets/data/auth_strings.id.translation", "res://assets/data/menu_strings.en.translation", "res://assets/data/menu_strings.id.translation")
 
 [rendering]
 

@@ -1,0 +1,4 @@
+Reviewed-Content-Hash: src/auth/auth_rules.gd 85460b723d864f98b69a01dac46e93f230652697
+Reviewed-Content-Hash: src/auth/auth_config.gd 43ce2a1731b869c725ac78de7df005460b17a101
+Reviewed-Content-Hash: src/settings/account_screen.gd 7fdde637105b766b8f709360efb37a658ab03d08
+Reviewed-Content-Hash: assets/data/menu_strings.csv a5458450630465ba1aadcd86eb8aba0c28c60879

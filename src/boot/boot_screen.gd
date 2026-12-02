@@ -44,6 +44,7 @@ func _play_sfx(stream: AudioStream, volume_db: float) -> float:
 		return 0.0
 	var sfx := AudioStreamPlayer.new()
 	sfx.stream = stream
+	sfx.bus = GameSettings.SFX_BUS
 	sfx.volume_db = volume_db
 	add_child(sfx)
 	sfx.play()
@@ -75,7 +76,8 @@ func _play_timed(hold_seconds: float) -> void:
 	_tween.tween_callback(_finish)
 
 
-## Starts [param stream] on this screen; [param loop] makes a WAV repeat.
+## Starts [param stream] on this screen; [param loop] makes a WAV, MP3 or
+## Ogg repeat even when its import did not ask for it.
 ## Does nothing when [param stream] is null.
 func _play_audio(stream: AudioStream, volume_db: float, loop: bool = false) -> void:
 	if stream == null:
@@ -86,8 +88,13 @@ func _play_audio(stream: AudioStream, volume_db: float, loop: bool = false) -> v
 		looped.loop_begin = 0
 		looped.loop_end = roundi(looped.get_length() * looped.mix_rate)
 		stream = looped
+	elif loop and (stream is AudioStreamMP3 or stream is AudioStreamOggVorbis) and not stream.loop:
+		var looped_compressed: AudioStream = stream.duplicate()
+		looped_compressed.loop = true
+		stream = looped_compressed
 	_audio = AudioStreamPlayer.new()
 	_audio.stream = stream
+	_audio.bus = GameSettings.MUSIC_BUS
 	_audio.volume_db = volume_db
 	add_child(_audio)
 	_audio.play()
