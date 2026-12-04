@@ -36,8 +36,6 @@ const CHIP_LINE := Color("dcd3ec")
 const COUNTER_COLOR := Color("8a7fa6")
 const ACTION_BG := Color("d9600b")
 const THUMB_COLOR := Color("cfc6e2")
-## Gap kept between the typing area and the on-screen keyboard.
-const KEYBOARD_GAP := 12.0
 ## Used when the feedback page's data has no value of its own.
 const DEFAULT_MIN_LENGTH := 10
 const DEFAULT_MAX_LENGTH := 1000
@@ -65,7 +63,6 @@ var _toast: PlayToast
 var _page: Dictionary = {}
 var _data: Dictionary = {}
 ## How far the page is raised for the on-screen keyboard, in design pixels.
-var _lift: float = 0.0
 var _busy: bool = false
 
 # Kirim masukan
@@ -131,30 +128,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		accept_event()
 		handle_back()
-
-
-## While the message is typed, raises the page just enough that the text
-## box sits above the on-screen keyboard (never so far that its top leaves
-## the screen).
-func _process(_delta: float) -> void:
-	var want := 0.0
-	var kb := DisplayServer.virtual_keyboard_get_height()
-	if kb > 0 and is_instance_valid(_message) and _message.has_focus():
-		var view_h := get_viewport_rect().size.y
-		var keyboard_top := view_h - float(kb) * view_h / float(DisplayServer.window_get_size().y)
-		# Positions as they would be with the page not raised.
-		var r := _message.get_global_rect()
-		want = keyboard_lift(r.position.y + _lift, r.end.y + _lift + 24.0, keyboard_top)
-	_lift = want if absf(want - _lift) < 0.5 else lerpf(_lift, want, 0.35)
-	_stage.offset_top = -360.0 - _lift
-	_stage.offset_bottom = 360.0 - _lift
-
-
-## How far to raise content spanning [param top]..[param bottom] (screen
-## y, not raised) so its bottom clears [param keyboard_top] by
-## [param gap]; never so far that [param top] goes above [param gap].
-static func keyboard_lift(top: float, bottom: float, keyboard_top: float, gap: float = KEYBOARD_GAP) -> float:
-	return clampf(bottom + gap - keyboard_top, 0.0, maxf(0.0, top - gap))
 
 
 # --- Frame -----------------------------------------------------------------------

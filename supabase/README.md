@@ -43,6 +43,33 @@ never goes into the app or this repo.
    their Play product ids into `app_pages`. **Then redeploy
    `delete-account`** (step 2): it now also removes the player's
    screenshots.
+   Then run `migrations/20261203050000_rooms_and_scores.sql`: Main Bareng
+   and ranking points. It creates `rooms` (unique 4-letter code among rooms
+   that are not closed), `room_players` (one room per account at a time),
+   `room_invites` (invite by @username, expires after `invite_minutes`),
+   `matches`, `score_entries` (one row per player per round),
+   `player_points` (all-time and weekly points, weeks start Monday
+   Asia/Jakarta), `minigames` (the 15 ids) and `game_rules`. Players can
+   only read rooms they are in; every write goes through the RPCs
+   (`create_room`, `join_room`, `room_poll`, `invite_to_room`,
+   `submit_score`, `leaderboard`, `my_rank`, …), which check the rules on
+   the server. The game polls `room_poll` every `poll_seconds`
+   (`lobby_config.tres`); a player who stops polling for
+   `room_stale_seconds` is dropped and the host passes to the next player.
+   **To tune** points, limits or room size, edit the row in Table Editor →
+   `game_rules` (re-running the file keeps your values). Keep
+   `room_max_players` and `room_code_length` equal to `max_players` and
+   `code_length` in `assets/data/lobby_config.tres`.
+   Then run `migrations/20261203060000_single_device.sql`: one device per
+   account. Signing in makes that device the account's (`claim_device`,
+   kept in `active_devices`); a game open on another device asks
+   `device_status` every `device_check_seconds` (`auth_config.tres`) and
+   when it comes back to the front, then signs itself out with the alert
+   "Akunmu dipakai di perangkat lain". Room and score calls from the old
+   session are refused (`session_replaced`) even before that. A device is
+   told apart by the `session_id` in its access token. **To turn it off**,
+   set `single_device` to 0 in `game_rules` (and `single_device` off in
+   `auth_config.tres` to stop the checks).
 2. **Delete-account function.** Dashboard → Edge Functions → Deploy a new
    function → Via editor. Name it `delete-account`, paste
    `functions/delete-account/index.ts`, deploy. In its settings, turn

@@ -61,6 +61,12 @@ Kerangka saja belum punya tantangan. Tantangan datang dengan minigame, sesudah f
 - [x] Loading versi prototipe: 4 adegan (kamar mandi "Udah otw...", ruang make up "Bentar lagi siap-siap...", kamar tidur "Bentar lagi otw...", depan rumah "Bentar lagi nyampe..."), teks ID/EN, progress bar; menggantikan 6 latar lama (2026-12-02)
 - [x] Musik loading "Jeda Sebentar" (23, lofi, loop 43,6 dtk) dan musik menu utama "Menu Utama" (02, loop 30,5 dtk) (2026-12-02)
 - [x] Suara tombol: pilihan besar "wuuung-weng" (27), tombol lain "pik!/pok!" (01/02) acak nada sedikit; "Klik untuk bermain" tetap efek "kaget" (2026-12-02)
+- [x] Main Sendiri langsung ke halaman pilih minigame (15 minigame, 3 kolom, tile "Baru!") (2026-12-03)
+- [x] Lawan Bot: satu lawan bot; pilih tingkat Santai/Sedang/Jago dulu, lalu "Pilih minigame" (2026-12-03)
+- [x] Main Bareng sungguhan di Supabase: kode room unik, gabung pakai kode, undang akun lain lewat @username, host/tamu dengan tombol Siap, host pindah kalau host keluar (2026-12-03)
+- [x] Tabel poin peringkat: poin per mode (sendiri, bot per tingkat, bareng per juara), total dan mingguan, papan per minigame; nilainya di tabel `game_rules` (2026-12-03)
+- [x] Satu akun satu perangkat: login di perangkat lain mengeluarkan perangkat lama dengan alert "Akunmu dipakai di perangkat lain" (2026-12-03)
+- [x] Form tidak tertutup keyboard HP: layar naik halus sampai field (dan tombolnya) ada di atas keyboard, di semua form (2026-12-03)
 - [ ] Kerangka ronde: timer, skor, pindah ronde (minigame sementara)
 - [ ] Input sentuh dan layout mobile Android/iOS
 - [ ] Jalur aset Blender (.glb) ke Godot, dibuktikan dengan satu aset uji
@@ -75,7 +81,7 @@ Kerangka saja belum punya tantangan. Tantangan datang dengan minigame, sesudah f
 
 ## Out of scope
 - Isi minigame (ditunda: "isi minigame nanti")
-- Multiplayer sungguhan (server room), iklan dan IAP. Menu pengaturan dan lobi sudah dibuat (2026-12-02), room-nya masih tiruan.
+- Iklan dan IAP. Room Main Bareng sudah sungguhan (2026-12-03) tapi pakai polling, belum Realtime; room publik belum ada.
 
 ## Build order
 1. Alur pembuka: disclaimer → logo studio → layar judul (membuktikan proyek Godot jalan, aset logo masuk, input sentuh)

@@ -18,6 +18,16 @@ extends Resource
 @export var code_alphabet: String = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 @export_range(3, 8) var code_length: int = 4
 
+@export_group("Online rooms")
+## Seconds between lobby updates from the server. Each one also tells the
+## server the player is still here (it drops players silent for
+## game_rules.room_stale_seconds, 45 by default).
+@export_range(0.5, 10.0) var poll_seconds: float = 1.5
+## Failed updates in a row before the lobby gives up ("koneksi terputus").
+@export_range(1, 100) var max_poll_failures: int = 20
+## Seconds between checks for invites while the menu is open.
+@export_range(2.0, 60.0) var invite_poll_seconds: float = 6.0
+
 @export_group("Mock room")
 ## Bots that join a mock room, in order (the names are picked at random).
 @export var mock_bot_names: PackedStringArray = PackedStringArray(["Sari", "Budi", "Ucok", "Rara", "Joko", "Intan", "Asep", "Neng"])
@@ -29,3 +39,8 @@ extends Resource
 ## The last bot to join takes this long to get ready, so the host sees
 ## the "waiting" state before "Mulai main!" lights up.
 @export var mock_slow_ready_seconds: float = 6.0
+## Joining a mock room by code: the bot host starts this long after
+## everyone is ready, and ends the pretend match after
+## [member mock_match_seconds].
+@export var mock_host_start_seconds: float = 2.5
+@export var mock_match_seconds: float = 5.0

@@ -21,6 +21,8 @@ config/icon="res://assets/images/logo/app_icon.png"
 [autoload]
 
 UiSfx="*res://src/core/ui_sfx.gd"
+SessionGuard="*res://src/auth/device_guard.gd"
+KeyboardPan="*res://src/core/keyboard_avoider.gd"
 
 [debug]
 

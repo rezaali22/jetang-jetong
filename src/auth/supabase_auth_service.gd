@@ -16,6 +16,16 @@
 class_name SupabaseAuthService
 extends AuthService
 
+## Answer of [method device_status].
+enum DeviceState {
+	## This device holds the account.
+	ACTIVE,
+	## The account signed in on another device since; sign out here.
+	REPLACED,
+	## Could not tell (offline, server trouble, the migration not run).
+	UNKNOWN,
+}
+
 ## Refresh the access token this long before it runs out.
 const REFRESH_MARGIN_SECONDS := 60
 ## Storage bucket for Kirim Masukan screenshots
@@ -88,7 +98,13 @@ func sign_in_google() -> AuthResult:
 	if not SupabaseApi.ok(r):
 		push_warning("Supabase refused the Google sign-in (%d): %s" % [r.code, r.text])
 		return AuthResult.make(AuthResult.Status.FAILED)
+	# This device takes the account before the session is kept, so no check
+	# can see the new session before the server knows it is this device's.
+	var claimed := await _claim_device(String((r.data as Dictionary).get("access_token", "")) if r.data is Dictionary else "")
 	_keep_session(r.data, "google")
+	if not claimed:
+		store.claim_pending = true
+		store.save()
 	if _display_name.is_empty():
 		_display_name = google_name
 
@@ -200,8 +216,10 @@ func record_donation(product_id: String, order_id: String, purchase_token: Strin
 func sign_out() -> void:
 	var token := store.access_token
 	if not token.is_empty():
-		# Ends the session on the server too; not waited for.
-		api.send(HTTPClient.METHOD_POST, "/auth/v1/logout", null, token)
+		# Ends this device's session on the server too; not waited for.
+		# scope=local: only this one (the default would end every device's,
+		# including the one that just took the account from this phone).
+		api.send(HTTPClient.METHOD_POST, "/auth/v1/logout?scope=local", null, token)
 	google.sign_out()
 	store.clear_session()
 
@@ -216,6 +234,79 @@ func delete_account() -> AuthResult:
 	google.sign_out()
 	store.clear_session()
 	return AuthResult.make(AuthResult.Status.OK)
+
+
+## A request as the signed-in player, for other services that share this
+## session (rooms, scores). The access token is renewed first when it is
+## about to run out. Returns {reply: Dictionary} (as [method SupabaseApi.send])
+## or {status: AuthResult.Status} when it could not be sent (OFFLINE,
+## NO_SESSION, FAILED).
+##
+## Example:
+##   var r := await auth.request(HTTPClient.METHOD_POST, "/rest/v1/rpc/my_rank", {})
+##   if r.has("reply") and SupabaseApi.ok(r.reply): print(r.reply.data)
+func request(method: HTTPClient.Method, path: String, body: Variant = null,
+		extra_headers: PackedStringArray = PackedStringArray()) -> Dictionary:
+	return await _authed(method, path, body, extra_headers)
+
+
+## Whether this device still holds the account (one device per account,
+## supabase/migrations/20261203060000_single_device.sql). Sends a claim
+## left over from an offline sign-in first. Returns {state: DeviceState,
+## device_name: String} (device_name: where the account went, "" if unknown).
+##
+## Example:
+##   var d := await svc.device_status()
+##   if d.state == SupabaseAuthService.DeviceState.REPLACED: svc.sign_out()
+func device_status() -> Dictionary:
+	var args := _device_args()
+	if store.claim_pending:
+		var c := await _authed(HTTPClient.METHOD_POST, "/rest/v1/rpc/claim_device", args)
+		if c.has("reply") and SupabaseApi.ok(c.reply):
+			store.claim_pending = false
+			store.save()
+			return {"state": DeviceState.ACTIVE, "device_name": ""}
+		return {"state": DeviceState.UNKNOWN, "device_name": ""}
+	var r := await _authed(HTTPClient.METHOD_POST, "/rest/v1/rpc/device_status", args)
+	if not r.has("reply"):
+		return {"state": DeviceState.UNKNOWN, "device_name": ""}
+	var reply: Dictionary = r.reply
+	if not SupabaseApi.ok(reply) or not reply.data is Dictionary:
+		if not SupabaseApi.ok(reply):
+			push_warning("Device check failed (%d): %s" % [reply.code, reply.text])
+		return {"state": DeviceState.UNKNOWN, "device_name": ""}
+	var d: Dictionary = reply.data
+	if d.get("active", true) == false:
+		var where: Variant = d.get("device_name")
+		return {"state": DeviceState.REPLACED, "device_name": String(where) if where is String else ""}
+	return {"state": DeviceState.ACTIVE, "device_name": ""}
+
+
+## What the other device is called when this one is signed out: the phone
+## model on Android ("2311DRK48G"), else the system's name ("Windows").
+static func device_label() -> String:
+	var model := OS.get_model_name().strip_edges()
+	if model.is_empty() or model == "GenericDevice":
+		return OS.get_name()
+	return model.left(64)
+
+
+func _device_args() -> Dictionary:
+	return {"p_device": store.ensure_device_id(), "p_name": device_label(), "p_platform": OS.get_name()}
+
+
+## Tells the server this device now holds the account, with the new
+## session's [param access_token]. False when it could not be told.
+func _claim_device(access_token: String) -> bool:
+	if access_token.is_empty():
+		return false
+	var r: Dictionary = await api.send(HTTPClient.METHOD_POST, "/rest/v1/rpc/claim_device", _device_args(), access_token)
+	if r.offline:
+		return false
+	if not SupabaseApi.ok(r):
+		push_warning("Claiming the device failed (%d): %s" % [r.code, r.text])
+		return false
+	return true
 
 
 ## Saves a Supabase token answer (from id_token or refresh_token).

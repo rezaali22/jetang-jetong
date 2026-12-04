@@ -321,19 +321,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		_go_back(false)
 
 
-## Lifts the card above the on-screen keyboard while the name is typed.
-func _process(_delta: float) -> void:
-	if _holder == null:
-		return
-	var kb := DisplayServer.virtual_keyboard_get_height()
-	var lift := 0.0
-	if kb > 0:
-		var scale := get_viewport_rect().size.y / float(DisplayServer.window_get_size().y)
-		lift = minf(float(kb) * scale * 0.6, 240.0)
-	_holder.offset_top = lerpf(_holder.offset_top, -lift, 0.3)
-	_holder.offset_bottom = _holder.offset_top
-
-
 func _read_dev_args() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg == "--onboard-reset":

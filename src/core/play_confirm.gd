@@ -45,6 +45,8 @@ var _list: VBoxContainer
 var _word: String = ""
 var _field: LineEdit
 var _error: Label
+## Only the action button; Back and taps outside do nothing.
+var _alert := false
 var _cancel: Button
 var _go: Button
 var _go_key: String
@@ -84,6 +86,7 @@ func _init(look: Look, icon: PlayIcon.Kind, title_key: String, body_key: String,
 	_dialog.add_theme_stylebox_override("panel", look_box)
 	_dialog.offset_transform_enabled = true
 	center.add_child(_dialog)
+	KeyboardAvoider.keep_visible(_dialog)
 	_box = VBoxContainer.new()
 	_box.add_theme_constant_override("separation", 16)
 	_dialog.add_child(_box)
@@ -127,7 +130,7 @@ func _ready() -> void:
 	if _field:
 		_field.grab_focus()
 	elif get_viewport() and get_viewport().gui_get_focus_owner() != null:
-		_cancel.grab_focus()
+		(_go if _alert else _cancel).grab_focus()
 
 
 ## Adds the "what will be lost" list, one line per item, each with a red ✕.
@@ -149,6 +152,13 @@ func add_items(items: PackedStringArray) -> void:
 	_box.add_child(panel)
 	_box.move_child(panel, _body_at)
 	_body_at += 1
+
+
+## Makes this an alert: one button (the action), no Batal, and Back or a
+## tap outside does not close it. The player has to read it and press it.
+func alert_only() -> void:
+	_alert = true
+	_cancel.visible = false
 
 
 ## Asks the player to type [param word] before the action unlocks.
@@ -219,7 +229,7 @@ func _go_now() -> void:
 
 
 func _cancel_now() -> void:
-	if _busy:
+	if _busy or _alert:
 		return
 	cancelled.emit()
 	queue_free()

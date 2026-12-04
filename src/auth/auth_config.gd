@@ -29,18 +29,18 @@ extends Resource
 @export var reserved_usernames: PackedStringArray = PackedStringArray(["admin", "moderator", "jetangjetong", "jetang_jetong", "rahcreatives", "support", "official"])
 @export var password_min: int = 8
 ## Lower-case words a nickname may not contain.
-@export var blocked_words: PackedStringArray = []
+@export var blocked_words: PackedStringArray = PackedStringArray()
 ## Common e-mail domain typos and their fixes ("gmial.com" -> "gmail.com").
 @export var email_domain_fixes: Dictionary = {}
 
 @export_group("Nickname dice")
 ## The dice joins one word from each list ("Bang" + "Gorengan").
-@export var nickname_firsts: PackedStringArray = []
-@export var nickname_seconds: PackedStringArray = []
+@export var nickname_firsts: PackedStringArray = PackedStringArray()
+@export var nickname_seconds: PackedStringArray = PackedStringArray()
 
 @export_group("Roster")
 ## Character ids, in picker order.
-@export var character_ids: PackedStringArray = []
+@export var character_ids: PackedStringArray = PackedStringArray()
 ## Sticker for each id, same order as [member character_ids].
 @export var character_textures: Array[Texture2D] = []
 ## Fraction of each sticker's height shown in the big spotlight (from the
@@ -81,6 +81,18 @@ extends Resource
 @export var desktop_oauth_port: int = 47615
 ## How long the game waits for the browser before giving up.
 @export var desktop_oauth_timeout_seconds: float = 180.0
+
+@export_group("One device")
+## One device per account: signing in on another device signs this one out
+## with an alert ([DeviceGuard]). The server has its own switch,
+## game_rules.single_device (supabase/migrations/20261203060000_single_device.sql).
+@export var single_device: bool = true
+## How often an open game asks the server whether it is still the
+## account's device. It also asks when the app comes back to the front.
+@export_range(5.0, 300.0) var device_check_seconds: float = 20.0
+## The first check after launch waits this long, so it does not race the
+## launch's own token refresh.
+@export_range(0.0, 30.0) var device_check_first_delay: float = 4.0
 
 @export_group("Mock service")
 ## True: use [MockAuthService] (no real Google, no server), for screenshots

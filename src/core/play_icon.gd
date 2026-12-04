@@ -1,6 +1,6 @@
 ## Icons for the front screens, drawn with shapes (the brief asks for drawn
 ## art, never emoji). Rounded strokes in the style of the prototype's line
-## icons; SOLO and GROUP are the filled figures on the menu cards. Sizes
+## icons; SOLO, BOT and GROUP are the filled figures on the menu cards. Sizes
 ## follow the control's rect.
 ##
 ## Example:
@@ -13,9 +13,11 @@ extends Control
 enum Kind {
 	BACK, CLOSE, CHEVRON_RIGHT, EXTERNAL, GEAR, SPEAKER_ON, SPEAKER_OFF,
 	DICE, PLUS, CHECK, HEART, LOCK, COPY, SHARE, SOLO, GROUP, TRASH, LOGOUT,
-	USER, WIFI_OFF, ALERT,
+	USER, WIFI_OFF, ALERT, BOT,
 	# Kirim Masukan categories and its attach button.
 	BUG, WIFI, BULB, HEART_LINE, MEGAPHONE, FLAG, DOTS, IMAGE,
+	# Filled "play" triangle (the "Main" badge on the minigame picker).
+	PLAY,
 }
 
 ## Which icon to draw; setting it redraws.
@@ -124,6 +126,8 @@ func _draw() -> void:
 			_solo(p, k)
 		Kind.GROUP:
 			_group(p, k)
+		Kind.BOT:
+			_bot(p, k)
 		Kind.BUG:
 			draw_arc(p.call(12, 8), 4.0 * k, PI, TAU, 12, color, w, true)
 			_line([p.call(8, 9), p.call(16, 9)], w)
@@ -154,6 +158,8 @@ func _draw() -> void:
 			_round_rect(Rect2(p.call(3, 5), Vector2(18, 14) * k), 2.0 * k, w)
 			draw_circle(p.call(9, 10), 2.0 * k, color, false, w, true)
 			_line([p.call(20, 16), p.call(16, 11), p.call(8, 18.5)], w)
+		Kind.PLAY:
+			draw_colored_polygon(PackedVector2Array([p.call(6, 4), p.call(20, 12), p.call(6, 20)]), color)
 
 
 func _line(points: Array, width: float) -> void:
@@ -231,6 +237,28 @@ func _group(p: Callable, k: float) -> void:
 	draw_circle(p.call(12, 6.2), 3.4 * k, ink, true, -1.0, true)
 	draw_circle(p.call(12, 6.2), 2.4 * k, PlayUi.WHITE, true, -1.0, true)
 	_blob(Rect2(p.call(5.5, 11), Vector2(13, 9.5) * k), 6.0 * k, PlayUi.WHITE, ink, 1.6 * k)
+
+
+## A robot head on teal shoulders (Lawan Bot).
+func _bot(p: Callable, k: float) -> void:
+	var ink := PlayUi.PURPLE_DEEP
+	_blob(Rect2(p.call(5, 18.5), Vector2(14, 4.5) * k), 4.0 * k, PlayUi.TEAL, ink, 1.4 * k)
+	draw_line(p.call(12, 3.5), p.call(12, 7), ink, 1.6 * k, true)
+	draw_circle(p.call(12, 3), 2.0 * k, ink, true, -1.0, true)
+	draw_circle(p.call(12, 3), 1.1 * k, PlayUi.YELLOW, true, -1.0, true)
+	for x in [2.4, 19.6]:
+		draw_rect(Rect2(p.call(x, 10), Vector2(2, 5) * k), ink, true)
+	var head := StyleBoxFlat.new()
+	head.bg_color = PlayUi.WHITE
+	head.border_color = ink
+	head.set_border_width_all(int(round(1.6 * k)))
+	head.set_corner_radius_all(int(4.0 * k))
+	head.anti_aliasing = true
+	draw_style_box(head, Rect2(p.call(4.5, 6.5), Vector2(15, 12) * k))
+	for x in [9.0, 15.0]:
+		draw_circle(p.call(x, 11.5), 1.9 * k, ink, true, -1.0, true)
+		draw_circle(p.call(x, 11.5), 1.1 * k, PlayUi.TEAL, true, -1.0, true)
+	draw_line(p.call(9.5, 15.2), p.call(14.5, 15.2), ink, 1.4 * k, true)
 
 
 func _blob(r: Rect2, radius: float, fill: Color, border: Color, border_w: float) -> void:

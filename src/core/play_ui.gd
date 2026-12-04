@@ -49,6 +49,8 @@ const DISABLED_BG := Color("e2daf0")
 const DISABLED_TEXT := Color("6e6290")
 const YELLOW := Color("ffc93c")
 const TEAL := Color("2ec4b6")
+## The Lawan Bot card and its button text: white on it passes AA (4.7:1).
+const TEAL_DARK := Color("128277")
 const GREEN := Color("1e7b34")
 const RED := Color("c62828")
 ## Small text on the dark sky.
@@ -409,7 +411,7 @@ static func add_icon(c: Control, kind: PlayIcon.Kind, color: Color, inset: float
 	return icon
 
 
-## A small rounded tag ("Offline OK", "Host").
+## A small rounded tag ("2–8 players", "Host").
 static func tag(text: String, bg: Color, fg: Color, font_size: int = 14, border: Color = Color(0, 0, 0, 0)) -> PanelContainer:
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", pad(box(bg, border, 2 if border.a > 0 else 0, 999), 12, 2))

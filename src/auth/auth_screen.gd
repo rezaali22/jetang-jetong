@@ -62,7 +62,6 @@ var _toast_label: Label
 var _toast_tween: Tween
 var _overlay: Control
 var _google_icon: Texture2D
-var _kb_height: int = -1
 var _keyboard_mode: bool = false
 var _busy: bool = false
 var _nick_draft: String = ""
@@ -96,7 +95,6 @@ func _ready() -> void:
 	_build()
 	# Only phones and tablets have an on-screen keyboard to dodge.
 	set_process(DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD))
-	get_viewport().gui_focus_changed.connect(_on_focus_changed)
 
 	var restored: AuthResult = await service.restore_session()
 	if restored.ok():
@@ -706,39 +704,6 @@ static func _is_tap(event: InputEvent) -> bool:
 	if event is InputEventMouseButton:
 		return event.pressed and event.button_index == MOUSE_BUTTON_LEFT
 	return false
-
-
-# --- On-screen keyboard ------------------------------------------------------
-
-
-func _process(_delta: float) -> void:
-	var kb := DisplayServer.virtual_keyboard_get_height()
-	if kb != _kb_height:
-		_kb_height = kb
-		_update_lift()
-
-
-func _on_focus_changed(_control: Control) -> void:
-	_update_lift()
-
-
-## In landscape the phone keyboard covers about half the screen. Lift the
-## card just enough that the field being typed in stays above it.
-func _update_lift() -> void:
-	if _holder == null or not is_processing():
-		return
-	var current := -_holder.position.y
-	var target := 0.0
-	var focus := get_viewport().gui_get_focus_owner()
-	if _kb_height > 0 and focus is LineEdit and _card.is_ancestor_of(focus):
-		var window_h := float(maxi(1, DisplayServer.window_get_size().y))
-		var kb := float(_kb_height) * size.y / window_h
-		var field_bottom := focus.get_global_rect().end.y + current
-		target = clampf(field_bottom + 18.0 - (size.y - kb), 0.0, size.y * 0.6)
-	if is_equal_approx(target, current):
-		return
-	var t := _holder.create_tween().set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
-	t.tween_property(_holder, "position:y", -target, 0.2)
 
 
 # --- Dev shortcuts -------------------------------------------------------------

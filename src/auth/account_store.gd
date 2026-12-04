@@ -36,6 +36,13 @@ var access_token: String = ""
 var refresh_token: String = ""
 ## Unix time (seconds) the access token stops working.
 var expires_at: int = 0
+## This install's own id, made on first use and kept across sign-outs. The
+## server uses it to tell this device from the account's others (one device
+## per account, see [DeviceGuard]).
+var device_id: String = ""
+## True while this device's claim on the account (made at sign-in) has not
+## reached the server yet; the next check sends it.
+var claim_pending: bool = false
 
 
 ## [param p_path] is injectable so tests can use a throwaway file.
@@ -56,6 +63,8 @@ func load_from_disk() -> void:
 	access_token = String(cfg.get_value("session", "access_token", ""))
 	refresh_token = String(cfg.get_value("session", "refresh_token", ""))
 	expires_at = int(cfg.get_value("session", "expires_at", 0))
+	claim_pending = bool(cfg.get_value("session", "claim_pending", false))
+	device_id = String(cfg.get_value("device", "id", ""))
 
 
 func save() -> void:
@@ -74,6 +83,10 @@ func save() -> void:
 			cfg.set_value("session", "access_token", access_token)
 			cfg.set_value("session", "refresh_token", refresh_token)
 			cfg.set_value("session", "expires_at", expires_at)
+		if claim_pending:
+			cfg.set_value("session", "claim_pending", true)
+	if not device_id.is_empty():
+		cfg.set_value("device", "id", device_id)
 	var err := cfg.save(path)
 	if err != OK:
 		push_error("AccountStore: could not save %s (%s)" % [path, error_string(err)])
@@ -88,6 +101,14 @@ func player_id() -> String:
 		local_id = "%05d" % randi_range(10000, 99999)
 		save()
 	return "JJ-%s" % local_id
+
+
+## [member device_id], made (and saved) the first time it is asked for.
+func ensure_device_id() -> String:
+	if device_id.is_empty():
+		device_id = Crypto.new().generate_random_bytes(16).hex_encode()
+		save()
+	return device_id
 
 
 ## Forgets the profile made on this phone (name and ID) but keeps the age
@@ -133,6 +154,7 @@ func clear_session() -> void:
 	access_token = ""
 	refresh_token = ""
 	expires_at = 0
+	claim_pending = false
 	save()
 
 
@@ -148,5 +170,7 @@ func reset_all() -> void:
 	access_token = ""
 	refresh_token = ""
 	expires_at = 0
+	claim_pending = false
+	device_id = ""
 	if FileAccess.file_exists(path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
