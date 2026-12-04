@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="BotConfig" format=3]
+
+[ext_resource type="Script" path="res://src/minigames/bot_config.gd" id="1_bots"]
+
+[resource]
+script = ExtResource("1_bots")
+difficulty_ids = PackedStringArray("santai", "sedang", "jago")
+default_difficulty = 1
+reaction_seconds = Array[Vector2]([Vector2(0.9, 1.6), Vector2(0.5, 1), Vector2(0.25, 0.55)])
+mistake_chance = PackedFloat32Array(0.3, 0.15, 0.05)
+colors = PackedColorArray(0.1176, 0.4824, 0.2039, 1, 0.7608, 0.3176, 0.03922, 1, 0.702, 0.149, 0.1176, 1)
+rounds = 3
+bot_name = "Sari"

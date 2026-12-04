@@ -1,0 +1,3 @@
+Reviewed-Content-Hash: src/menu/menu_screen.gd 236cc4f72bc445258c84ff6927cc0b28057f7eb9
+Reviewed-Content-Hash: src/minigames/minigame_round_view.gd 093a2254503a3421b8b44cdebf4afda6d4ba28b6
+Reviewed-Content-Hash: assets/data/menu_strings.csv 5b603f69badae51d349a70e63a88a6ffc81a5485

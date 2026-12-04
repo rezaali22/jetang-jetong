@@ -1,0 +1,8 @@
+Reviewed-Content-Hash: src/core/keyboard_avoider.gd a42d02f2359000cc37f6f7ffaa138a856b68473d
+Reviewed-Content-Hash: src/lobby/room_input_dialog.gd 62a126235c418786bec3e718d6ba3539a0965dbf
+Reviewed-Content-Hash: src/core/play_confirm.gd b40e07e5bdf314385277cca6ec9f25ed3657b30c
+Reviewed-Content-Hash: src/onboarding/onboarding_screen.gd f30a00618a27852fd40f35f10dd19e3dd689dd9b
+Reviewed-Content-Hash: src/support/support_page.gd 4462665306d718e82485e54007cc353c8d058ee8
+Reviewed-Content-Hash: src/auth/auth_screen.gd bdf01b780f9e2dd46b127f43118dd743dd082217
+Reviewed-Content-Hash: src/menu/menu_screen.gd d1eaeb245ba93adc57327fb0d80695a8d23ed00a
+Reviewed-Content-Hash: project.godot 337a6a2d42722291440ccff080b7d4037fecb1ae

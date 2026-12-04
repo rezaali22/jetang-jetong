@@ -1,0 +1,12 @@
+Reviewed-Content-Hash: supabase/migrations/20261203060000_single_device.sql 61d3a236523a28acd43d1b32e065bfb27363742f
+Reviewed-Content-Hash: supabase/migrations/20261203050000_rooms_and_scores.sql 7d3b99030687afd8da2d6a7af3f4a95d9522a6ed
+Reviewed-Content-Hash: src/auth/device_guard.gd 47afa4631521be9cba5144a621a337ee41b7b1b7
+Reviewed-Content-Hash: src/auth/supabase_auth_service.gd d046b36782e29cb8b38672cbe43721898b76d41d
+Reviewed-Content-Hash: src/auth/account_store.gd 6fc776cf32b564da92da293a90cbe1c26542860b
+Reviewed-Content-Hash: src/auth/auth_config.gd b20b82f8d556ebcf77f4f0d9bfb09750f1128a15
+Reviewed-Content-Hash: src/core/play_confirm.gd 4a628c762509de2016d561ed55fb0234d305b2ee
+Reviewed-Content-Hash: src/lobby/room_result.gd 1af1fa250fbb2b7c29c977f15d146b0c177bbe25
+Reviewed-Content-Hash: src/lobby/supabase_room_service.gd 565001aa33e5477ce67c125f857dc470fc66ee09
+Reviewed-Content-Hash: src/menu/menu_screen.gd bdb2a858c200216f427561bd80554d2c60b702cb
+Reviewed-Content-Hash: assets/data/menu_strings.csv 7ab30524474edf34669703e22e56df05b9e44ddb
+Reviewed-Content-Hash: project.godot fe334c32966fcbf7cca2ac01628685c8631d9c90
