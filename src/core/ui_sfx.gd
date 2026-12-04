@@ -13,7 +13,9 @@
 class_name UiSfxPlayer
 extends Node
 
-enum Kind { CLICK, SELECT, NONE }
+## TURN_RIGHT and TURN_LEFT are never marked on a button: the menu cards
+## play them through [method play_in].
+enum Kind { CLICK, SELECT, NONE, TURN_RIGHT, TURN_LEFT }
 
 const DEFAULT_CONFIG := "res://assets/data/ui_sound_config.tres"
 const META := &"ui_sfx"
@@ -49,6 +51,16 @@ func _ready() -> void:
 	get_tree().node_added.connect(_on_node_added)
 
 
+## Plays [param kind] on the [code]UiSfx[/code] autoload under
+## [param tree]'s root; silent when the autoload is missing (tests).
+static func play_in(tree: SceneTree, kind: Kind) -> void:
+	if tree == null:
+		return
+	var sfx := tree.root.get_node_or_null(^"UiSfx") as UiSfxPlayer
+	if sfx:
+		sfx.play(kind)
+
+
 ## Plays the sound of [param kind] now.
 func play(kind: Kind) -> void:
 	var stream: AudioStream
@@ -58,6 +70,12 @@ func play(kind: Kind) -> void:
 		Kind.SELECT:
 			stream = config.select_sound
 			volume = config.select_volume_db
+		Kind.TURN_RIGHT:
+			stream = config.turn_right_sound
+			volume = config.turn_volume_db
+		Kind.TURN_LEFT:
+			stream = config.turn_left_sound
+			volume = config.turn_volume_db
 		Kind.CLICK:
 			if config.click_sounds.is_empty():
 				return

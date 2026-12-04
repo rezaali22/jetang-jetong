@@ -1,6 +1,9 @@
 [gd_resource type="Resource" script_class="BotConfig" format=3]
 
 [ext_resource type="Script" path="res://src/minigames/bot_config.gd" id="1_bots"]
+[ext_resource type="AudioStream" path="res://assets/audio/ui/bot_pick_santai.mp3" id="2_santai"]
+[ext_resource type="AudioStream" path="res://assets/audio/ui/bot_pick_sedang.mp3" id="3_sedang"]
+[ext_resource type="AudioStream" path="res://assets/audio/ui/bot_gong.mp3" id="4_gong"]
 
 [resource]
 script = ExtResource("1_bots")
@@ -8,6 +11,12 @@ difficulty_ids = PackedStringArray("santai", "sedang", "jago")
 default_difficulty = 1
 reaction_seconds = Array[Vector2]([Vector2(0.9, 1.6), Vector2(0.5, 1), Vector2(0.25, 0.55)])
 mistake_chance = PackedFloat32Array(0.3, 0.15, 0.05)
-colors = PackedColorArray(0.1176, 0.4824, 0.2039, 1, 0.7608, 0.3176, 0.03922, 1, 0.702, 0.149, 0.1176, 1)
+colors = PackedColorArray(0.18039216, 0.65882355, 0.41960785, 1, 0.9411765, 0.43529412, 0.05490196, 1, 0.8392157, 0.23137255, 0.23137255, 1)
+dark_colors = PackedColorArray(0.11764706, 0.47843137, 0.29803923, 1, 0.7607843, 0.31764707, 0.039215688, 1, 0.61960787, 0.13725491, 0.13725491, 1)
+pick_sounds = Array[AudioStream]([ExtResource("2_santai"), ExtResource("3_sedang"), ExtResource("4_gong")])
+pick_volume_db = -4.0
+vs_sound = ExtResource("4_gong")
+vs_volume_db = -4.0
+vs_seconds = 2.8
 rounds = 3
 bot_name = "Sari"

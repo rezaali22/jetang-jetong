@@ -1,5 +1,5 @@
-## The menu after onboarding ("lobi pilihan main"): three mode cards in a
-## [ModeCarousel], "Main Sendiri" (practise each minigame alone, works
+## The menu after onboarding ("lobi pilihan main"): three mode tickets
+## ([MenuTicket]) in a [ModeCarousel], "Main Sendiri" (practise each minigame alone, works
 ## offline), "Lawan Bot" (a match against bots, works offline) and "Main
 ## Bareng" (make a room or join one by code), under a night-market tent
 ## ([MenuBackdrop]). The profile chip and the gear
@@ -7,7 +7,8 @@
 ##
 ## Where each card goes:
 ##   Main Sendiri  -> "Pilih minigame" ([MinigameSelectView]) -> the round ([MinigameRoundView])
-##   Lawan Bot     -> difficulty, bots and rounds ([BotSetupView]) -> "Pilih minigame" -> the round
+##   Lawan Bot     -> pick the bot ([BotSetupView]) -> the VS splash ([BotVsView])
+##                    -> "Pilih minigame" -> the round
 ##   Buat room     -> a new room's lobby ([LobbyView])
 ##   Gabung        -> the room-code card ([RoomInputDialog]) -> that room's lobby
 ## Signed in with a real account, rooms are shared online
@@ -16,8 +17,12 @@
 ##
 ## Dev shortcuts (after "--"):
 ##   --menu-card=<n>              card n (0-2) in front (screenshots)
-##   --menu-view=lobby|lobby-guest|settings|feedback|pick|pick-bot|bots|join|invite
-##       open there (screenshots); "invite" shows a sample invite banner
+##   --menu-view=lobby|lobby-guest|settings|feedback|pick|pick-bot|bots|bots-vs|join|invite
+##       open there (screenshots); "invite" shows a sample invite banner;
+##       "bots-vs" is the VS splash, held until tapped
+##   --menu-bot=<difficulty id>   the bot picked on "Lawan Bot" (screenshots)
+##   --menu-view=tear             the front ticket's stub tears off (and
+##       comes back), nothing opens (screenshots of the animation)
 ##   --menu-view=round|round-bot|round-play|round-result
 ##       the round for the --menu-pick minigame: solo intro, bot intro,
 ##       mid-race against the bot, the result against the bot
@@ -31,10 +36,24 @@ class_name MenuScreen
 extends Control
 
 const DEFAULT_LOBBY_CONFIG := "res://assets/data/lobby_config.tres"
-const CARD_SIZE := Vector2(430, 420)
+const CARD_SIZE := MenuTicket.SIZE
+## Ticket colours (fill, then text and button text), from the prototype.
+const TICKET_SOLO := Color("f06f0e")
+const TICKET_SOLO_DARK := Color("c2510a")
+const TICKET_BOT := Color("13897d")
+const TICKET_BOT_DARK := Color("0b5e55")
+const TICKET_GROUP := Color("7b2cbf")
+const TICKET_GROUP_DARK := Color("55208c")
 ## The name in the top-right chip: its size, and the widest it may get.
 const NAME_SIZE := 22
 const NAME_MAX_WIDTH := 230.0
+## Changing screens dips through the sky: the old one fades out first
+## ([constant SCREEN_OUT_TIME]), then the new one fades in, rising
+## [constant PAGE_RISE] px ([constant SCREEN_IN_TIME]), so two busy
+## screens never show through each other.
+const SCREEN_OUT_TIME := 0.14
+const SCREEN_IN_TIME := 0.22
+const PAGE_RISE := 18.0
 
 ## Injected config; the default file is loaded when none is set.
 @export var lobby_config: LobbyConfig
@@ -61,6 +80,10 @@ var rng: RandomNumberGenerator
 var _home: Control
 ## The night-market tent behind the cards, shown with them.
 var _tent: MenuBackdrop
+## The plain sky under every page; hidden while the tent covers it.
+var _sky: PlayBackdrop
+## The menu fading out or in as a page comes or goes.
+var _home_fade: Tween
 var _carousel: ModeCarousel
 var _login: LoginDialog
 ## The top-right buttons; hidden while the lobby is open.
@@ -72,6 +95,8 @@ var _picker_bot: BotMatchSetup
 var _picker_chip := ""
 var _round: MinigameRoundView
 var _bot_setup: BotSetupView
+## The VS splash between "Lawan Bot" and the picker.
+var _vs: BotVsView
 ## The "Lawan Bot" choices, kept while the menu is open.
 var _bot_choice: BotMatchSetup
 ## The last minigame picked, marked when the picker opens again.
@@ -127,6 +152,10 @@ func _ready() -> void:
 			mock_rooms = true
 		elif arg.begins_with("--menu-pick="):
 			_last_minigame = arg.get_slice("=", 1)
+		elif arg.begins_with("--menu-bot="):
+			var bot_id := arg.get_slice("=", 1)
+			if bot_config.difficulty_ids.has(bot_id):
+				_bot_choice.difficulty = bot_id
 	if room_service == null:
 		room_service = _make_room_service(mock_rooms or not view.is_empty())
 	_build()
@@ -159,10 +188,16 @@ func _ready() -> void:
 				_round.show_demo(view.get_slice("-", 1))
 		"bots":
 			_open_bot_setup()
+		"bots-vs":
+			_open_bot_setup()
+			_open_vs(_bot_choice)
+			_vs.hold = true
 		"join":
 			_open_join()
 		"invite":
 			_show_invite({"id": "demo", "code": "7K3Q", "from_nickname": "Sari", "from_username": "sari_22"})
+		"tear":
+			(_carousel.front_card() as MenuTicket).tear(func() -> void: pass)
 		"account", "account-guest", "account-logout", "account-delete":
 			_dev_account(view)
 
@@ -200,7 +235,10 @@ func _nickname() -> String:
 
 func _build() -> void:
 	# The lobby keeps the plain sky; the cards stand under the tent.
-	add_child(PlayBackdrop.new())
+	_sky = PlayBackdrop.new()
+	# The tent covers the whole screen: no need to draw the sky under it.
+	_sky.visible = false
+	add_child(_sky)
 	_tent = MenuBackdrop.new()
 	add_child(_tent)
 	_chrome = Control.new()
@@ -229,7 +267,8 @@ func _build() -> void:
 	_carousel.anchor_right = 1.0
 	_carousel.anchor_top = 0.5
 	_carousel.anchor_bottom = 0.5
-	_carousel.offset_top = -CARD_SIZE.y * 0.5 + 40
+	# The tickets stand centred on the screen, as in the prototype.
+	_carousel.offset_top = -CARD_SIZE.y * 0.5
 	_carousel.offset_bottom = _carousel.offset_top + _carousel.custom_minimum_size.y
 	_home.add_child(_carousel)
 	_carousel.add_card(_solo_card(), tr("UI_MENU_SOLO"))
@@ -277,98 +316,112 @@ func _profile_chip() -> Button:
 	return chip
 
 
-func _mode_card(bg: Color, icon: PlayIcon.Kind, tag_key: String, tag_color: Color,
-		title_key: String, body_key: String) -> Array:
-	var card := PanelContainer.new()
-	card.custom_minimum_size = CARD_SIZE
-	card.add_theme_stylebox_override("panel", PlayUi.pad(PlayUi.box(bg, PlayUi.WHITE, 6, 28, Vector2(0, 14)), 32, 28))
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 10)
-	card.add_child(col)
-	var top := HBoxContainer.new()
-	var art := PlayIcon.new(icon)
-	art.custom_minimum_size = Vector2(104, 92)
-	top.add_child(art)
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(spacer)
-	if not tag_key.is_empty():
-		var tag := PlayUi.tag(tag_key, PlayUi.WHITE, tag_color, 14)
-		tag.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-		top.add_child(tag)
-	col.add_child(top)
-	var title := PlayUi.heading(title_key, 46, PlayUi.WHITE)
-	title.add_theme_color_override("font_shadow_color", PlayUi.PURPLE_DEEP)
-	title.add_theme_constant_override("shadow_offset_y", 4)
-	title.add_theme_constant_override("shadow_offset_x", 0)
-	col.add_child(title)
-	# 20 px bold is "large text", so white on orange passes at 3:1.
-	col.add_child(PlayUi.label(body_key, 20, PlayUi.WHITE, 700, true, true))
-	var push := Control.new()
-	push.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	col.add_child(push)
-	return [card, col]
+func _solo_card() -> MenuTicket:
+	var ticket := MenuTicket.new(TICKET_SOLO, TICKET_SOLO_DARK, "000127", TicketIcon.Kind.SOLO,
+			"UI_MENU_SOLO", "UI_MENU_SOLO_BODY", "UI_MENU_TICKET_SOLO")
+	var start := ticket.add_button("UI_MENU_START")
+	start.pressed.connect(_on_card_press.bind(ticket, func() -> void: _open_picker(tr("UI_MENU_SOLO"))))
+	return ticket
 
 
-func _solo_card() -> PanelContainer:
-	var made := _mode_card(PlayUi.ORANGE, PlayIcon.Kind.SOLO, "", PlayUi.ORANGE_DARK,
-			"UI_MENU_SOLO", "UI_MENU_SOLO_BODY")
-	var start := PlayUi.button("UI_MENU_START", PlayUi.Kind.ON_COLOR, 60)
-	UiSfxPlayer.mark(start, UiSfxPlayer.Kind.SELECT)
-	start.pressed.connect(_on_card_press.bind(func() -> void: _open_picker(tr("UI_MENU_SOLO"))))
-	made[1].add_child(start)
-	return made[0]
+func _bot_card() -> MenuTicket:
+	var ticket := MenuTicket.new(TICKET_BOT, TICKET_BOT_DARK, "000251", TicketIcon.Kind.BOT,
+			"UI_MENU_BOT", "UI_MENU_BOT_BODY", "UI_MENU_TICKET_BOT")
+	var start := ticket.add_button("UI_MENU_START")
+	start.pressed.connect(_on_card_press.bind(ticket, _open_bot_setup))
+	return ticket
 
 
-func _bot_card() -> PanelContainer:
-	var made := _mode_card(PlayUi.TEAL_DARK, PlayIcon.Kind.BOT, "", PlayUi.TEAL_DARK,
-			"UI_MENU_BOT", "UI_MENU_BOT_BODY")
-	var start := PlayUi.button("UI_MENU_START", PlayUi.Kind.ON_COLOR, 60)
-	UiSfxPlayer.mark(start, UiSfxPlayer.Kind.SELECT)
-	PlayUi.set_button_text_color(start, PlayUi.TEAL_DARK)
-	start.pressed.connect(_on_card_press.bind(_open_bot_setup))
-	made[1].add_child(start)
-	return made[0]
+## Tears [param ticket]'s stub and then runs [param action], unless the
+## press only ended a swipe of the cards or the stub is already torn.
+func _on_card_press(ticket: MenuTicket, action: Callable) -> void:
+	if _carousel.accepts_press() and not ticket.is_torn():
+		ticket.tear(action)
 
 
-## Runs [param action] unless the press only ended a swipe of the cards.
-func _on_card_press(action: Callable) -> void:
-	if _carousel.accepts_press():
-		action.call()
-
-
-func _group_card() -> PanelContainer:
-	var range_text := tr("UI_MENU_PLAYERS_RANGE").format({"min": lobby_config.min_players, "max": lobby_config.max_players})
+func _group_card() -> MenuTicket:
+	var range_text := tr("UI_MENU_TICKET_GROUP").format({"min": lobby_config.min_players, "max": lobby_config.max_players})
 	var body_text := tr("UI_MENU_GROUP_BODY").format({"max": lobby_config.max_players})
-	var made := _mode_card(PlayUi.PURPLE, PlayIcon.Kind.GROUP, range_text, PlayUi.PURPLE,
-			"UI_MENU_GROUP", body_text)
-	var create := PlayUi.button("UI_MENU_CREATE_ROOM", PlayUi.Kind.PRIMARY, 60)
-	UiSfxPlayer.mark(create, UiSfxPlayer.Kind.SELECT)
-	create.pressed.connect(_on_card_press.bind(_open_lobby))
-	made[1].add_child(create)
-	var join := PlayUi.button("UI_MENU_JOIN", PlayUi.Kind.ON_COLOR, 50)
-	UiSfxPlayer.mark(join, UiSfxPlayer.Kind.SELECT)
-	join.add_theme_font_override("font", PlayUi.text_font(700))
-	join.add_theme_font_size_override("font_size", PlayUi.FONT_BODY)
-	PlayUi.set_button_text_color(join, PlayUi.PURPLE)
-	join.pressed.connect(_on_card_press.bind(_open_join))
-	made[1].add_child(join)
-	return made[0]
+	var ticket := MenuTicket.new(TICKET_GROUP, TICKET_GROUP_DARK, "000388", TicketIcon.Kind.GROUP,
+			"UI_MENU_GROUP", body_text, range_text)
+	var create := ticket.add_button("UI_MENU_CREATE_ROOM")
+	create.pressed.connect(_on_card_press.bind(ticket, _open_lobby))
+	var join := ticket.add_button("UI_MENU_JOIN")
+	join.pressed.connect(_on_card_press.bind(ticket, _open_join))
+	return ticket
 
 
-## Hides the cards, the tent and the top bar under a full-screen page.
+## Fades the cards, the tent and the top bar out to the sky, ahead of a
+## full-screen page.
 func _cover_home() -> void:
-	_home.visible = false
-	_tent.visible = false
-	_chrome.visible = false
 	_drop_invite_banner()
+	if not _home.visible:
+		return
+	_sky.visible = true
+	_carousel.enabled = false
+	if _home_fade:
+		_home_fade.kill()
+	if JJUi.reduce_motion():
+		_hide_home()
+		return
+	_home_fade = create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	for n: CanvasItem in [_home, _tent, _chrome]:
+		_home_fade.tween_property(n, "modulate:a", 0.0, SCREEN_OUT_TIME)
+	_home_fade.chain().tween_callback(_hide_home)
 
 
-## Back to the cards (nothing else open).
+func _hide_home() -> void:
+	for n: CanvasItem in [_home, _tent, _chrome]:
+		n.visible = false
+		n.modulate.a = 1.0
+
+
+## Back to the cards (nothing else open): once the page has faded, they
+## fade in over the sky, every ticket whole again.
 func _uncover_home() -> void:
-	_home.visible = true
-	_tent.visible = true
-	_chrome.visible = true
+	if _home_fade:
+		_home_fade.kill()
+	for card in _carousel.get_cards():
+		var ticket := card as MenuTicket
+		if ticket and ticket.is_torn():
+			ticket.mend(true)
+	for n: CanvasItem in [_home, _tent, _chrome]:
+		n.visible = true
+	_sync_carousel()
+	if JJUi.reduce_motion():
+		_sky.visible = false
+		return
+	_home_fade = create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	for n: CanvasItem in [_home, _tent, _chrome]:
+		n.modulate.a = 0.0
+		_home_fade.tween_property(n, "modulate:a", 1.0, SCREEN_IN_TIME).set_delay(SCREEN_OUT_TIME)
+	_home_fade.chain().tween_callback(func() -> void: _sky.visible = false)
+
+
+## Adds a full-screen page on top; once the screen under it has faded, it
+## fades in, rising a little.
+func _show_page(page: Control) -> void:
+	_on_top(page)
+	if JJUi.reduce_motion():
+		return
+	page.modulate.a = 0.0
+	page.offset_transform_enabled = true
+	page.offset_transform_position = Vector2(0, PAGE_RISE)
+	var t := create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	t.tween_property(page, "modulate:a", 1.0, SCREEN_IN_TIME).set_delay(SCREEN_OUT_TIME)
+	t.tween_property(page, "offset_transform_position", Vector2.ZERO, SCREEN_IN_TIME).set_delay(SCREEN_OUT_TIME)
+
+
+## Takes a page away: it stops taking input at once, fades and is freed.
+func _dismiss(page: Control) -> void:
+	page.process_mode = Node.PROCESS_MODE_DISABLED
+	page.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if JJUi.reduce_motion():
+		page.queue_free()
+		return
+	var t := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	t.tween_property(page, "modulate:a", 0.0, SCREEN_OUT_TIME)
+	t.tween_callback(page.queue_free)
 
 
 func _on_top(node: Node) -> void:
@@ -389,12 +442,12 @@ func _open_picker(chip: String, bot: BotMatchSetup = null) -> void:
 	_picker = MinigameSelectView.new(catalog, chip, _last_minigame)
 	_picker.chosen.connect(_on_minigame_chosen)
 	_picker.back.connect(_close_picker)
-	_on_top(_picker)
+	_show_page(_picker)
 
 
 func _close_picker() -> void:
 	if _picker:
-		_picker.queue_free()
+		_dismiss(_picker)
 		_picker = null
 	if _bot_setup:
 		_bot_setup.visible = true
@@ -412,13 +465,13 @@ func _on_minigame_chosen(id: String) -> void:
 	_picker.visible = false
 	_round = MinigameRoundView.new(catalog, round_config, id, _picker_chip, _nickname(), _picker_bot, bot_config)
 	_round.left.connect(_close_round)
-	_on_top(_round)
+	_show_page(_round)
 
 
 ## Back from the round to the picker, with the minigame just played marked.
 func _close_round() -> void:
 	if _round:
-		_round.queue_free()
+		_dismiss(_round)
 		_round = null
 	if _picker:
 		_picker.visible = true
@@ -436,13 +489,32 @@ func _open_bot_setup() -> void:
 	_cover_home()
 	_bot_setup = BotSetupView.new(bot_config, _bot_choice)
 	_bot_setup.back.connect(_close_bot_setup)
-	_bot_setup.pick_requested.connect(func(s: BotMatchSetup) -> void: _open_picker(BotSetupView.chip_text(s), s))
-	_on_top(_bot_setup)
+	_bot_setup.pick_requested.connect(_open_vs)
+	_show_page(_bot_setup)
+
+
+## The VS splash for [param s] over "Lawan Bot"; then the picker.
+func _open_vs(s: BotMatchSetup) -> void:
+	if _vs or _picker:
+		return
+	settings.vibrate()
+	_vs = BotVsView.new(bot_config, s, _nickname(), _face.color)
+	_vs.finished.connect(func() -> void:
+		_close_vs()
+		_open_picker(BotSetupView.chip_text(s), s))
+	_vs.back.connect(_close_vs)
+	_show_page(_vs)
+
+
+func _close_vs() -> void:
+	if _vs:
+		_dismiss(_vs)
+		_vs = null
 
 
 func _close_bot_setup() -> void:
 	if _bot_setup:
-		_bot_setup.queue_free()
+		_dismiss(_bot_setup)
 		_bot_setup = null
 	_uncover_home()
 
@@ -475,12 +547,12 @@ func _show_lobby() -> void:
 		_toast.show_message(tr(_closed_message(reason))))
 	_lobby.started.connect(func() -> void: _toast.show_message(tr("UI_LOBBY_STARTED_SOON")))
 	_lobby.invite_requested.connect(_open_invite)
-	_on_top(_lobby)
+	_show_page(_lobby)
 
 
 func _close_lobby() -> void:
 	if _lobby:
-		_lobby.queue_free()
+		_dismiss(_lobby)
 		_lobby = null
 	if _dialog:
 		_dialog.queue_free()
@@ -564,7 +636,7 @@ func _start_invite_checks() -> void:
 
 
 func _check_invites() -> void:
-	if not _home.visible or _invite_banner or _dialog or _settings_panel or _login or _carousel_busy:
+	if not _home.visible or _home.modulate.a < 1.0 or _invite_banner or _dialog or _settings_panel or _login or _carousel_busy:
 		return
 	var r: RoomResult = await room_service.fetch_invites()
 	if r.status == RoomResult.Status.NOT_DEPLOYED and _invite_timer:
@@ -720,6 +792,8 @@ func _go_back(from_system: bool) -> void:
 		_round.handle_back()
 	elif _picker:
 		_picker.handle_back()
+	elif _vs:
+		_vs.handle_back()
 	elif _bot_setup:
 		_bot_setup.handle_back()
 	elif _invite_banner:

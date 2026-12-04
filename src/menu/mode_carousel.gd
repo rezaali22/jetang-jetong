@@ -1,8 +1,12 @@
 ## The mode cards on the menu as a ring that turns: the cards ride an
 ## oval, one at the front, full size, and the only one that takes presses;
-## the others further round, smaller and darker. Turning swings a card in
-## along the arc while the one it replaces swings back round, passing
-## behind. Every card floats, bobbing gently out of step with the others.
+## the others further round, smaller, darker, lower, tipped outwards and
+## turned a little away. Turning swings a card in along the arc (one sound
+## sliding right, another sliding left) while the one it replaces swings back round, passing
+## behind. Every card floats, bobbing out of step with the others over a
+## soft shadow on the ground that shrinks and fades as the card rises.
+## Numbers follow the prototype's mode carousel (side cards 400 px out,
+## 0.72 size, 26 px down, tipped 4°, turned 24°, 62% bright).
 ##
 ## Drag sideways and the ring follows the finger, then settles on the
 ## nearest card; roll the mouse wheel, press left/right, or tap a card at
@@ -28,23 +32,40 @@ extends Control
 ## A different card came to the front.
 signal front_changed(index: int)
 
-## Half the oval's width: with three cards, a side card's centre sits
-## sin(120°) of this (about 340 px) from the front one's.
-const ORBIT_X := 395.0
-## Scale and tint at the far back of the ring; the front is 1 and white.
-const BACK_SCALE := 0.7
-const BACK_TINT := Color(0.4, 0.36, 0.52)
-## How much higher the far back sits: the ring is seen a little from above.
-const BACK_RISE := -24.0
-## Floating: bob height, bob speed (radians per second) and tilt.
-const FLOAT_AMP := 6.0
-const FLOAT_SPEED := 2.4
-const FLOAT_TILT := 0.012
-## Multiplies the back tint while a back card is hovered.
-const SIDE_HOVER_TINT := Color(1.35, 1.35, 1.3)
+## With three cards a side card sits a quarter of the way from the far
+## back to the front (depth 0.25) and sin(120°) of the half-width across;
+## the "back" values below are chosen so the side card lands on the
+## prototype's numbers.
+## Half the oval's width: puts a side card's centre 400 px out.
+const ORBIT_X := 461.9
+## Scale at the far back (side card 0.72); the front is 1.
+const BACK_SCALE := 0.627
+## Horizontal squash at the far back, standing in for the prototype's
+## 24° turn away (side card cos 24° = 0.91).
+const BACK_SQUASH := 0.88
+## Tint at the far back (side card about 62% bright, a little purple).
+const BACK_TINT := Color(0.47, 0.45, 0.55)
+## How much lower the far back sits (side card 26 px down).
+const BACK_DROP := 34.7
+## Tip outwards, at full sideways reach (side card 4°).
+const SIDE_TILT_DEG := 4.62
+## Floating: rise at the top of the bob, and one bob's length in seconds;
+## each card is a third of a bob behind the one before.
+const FLOAT_RISE := 12.0
+const FLOAT_PERIOD := 3.3
+## The ground shadow: an ellipse this size, this far below the card's
+## bottom edge, at this darkness; at the top of the bob it is this much
+## smaller and fainter.
+const SHADOW_SIZE := Vector2(280, 28)
+const SHADOW_BELOW := 10.0
+const SHADOW_COLOR := Color(0.078, 0.031, 0.169, 0.55)
+const SHADOW_RISEN_SCALE := 0.8
+const SHADOW_RISEN_ALPHA := 0.6
+## Multiplies the back tint while a back card is hovered (62% -> 78%).
+const SIDE_HOVER_TINT := Color(1.26, 1.26, 1.26)
 const FRONT_HOVER_LIFT := 8.0
 const FRONT_HOVER_SCALE := 1.02
-const TURN_TIME := 0.45
+const TURN_TIME := 0.55
 const HOVER_TIME := 0.12
 ## Dragging this far turns the ring by one card.
 const DRAG_PER_CARD := 340.0
@@ -53,8 +74,8 @@ const DRAG_START := 12.0
 ## A release after a drag this long turns at least one card, even if the
 ## ring was nearer its start.
 const SWIPE_MIN := 60.0
-## Gap between the cards' bottom edge and the dots.
-const DOTS_GAP := 34.0
+## Gap between the cards' bottom edge and the dots (room for the shadow).
+const DOTS_GAP := 62.0
 const DOTS_HEIGHT := 10.0
 
 ## False while something covers the menu (Settings, the sign-in card), so
@@ -63,6 +84,9 @@ var enabled := true
 
 var _card_size: Vector2
 var _slots: Array[Control] = []
+## Inside each slot: the card's bobbing holder, and the ground shadow.
+var _floaters: Array[Control] = []
+var _shadows: Array[Node2D] = []
 var _cards: Array[Control] = []
 var _covers: Array[Button] = []
 var _names: PackedStringArray = []
@@ -100,12 +124,19 @@ func add_card(card: Control, title: String) -> void:
 	slot.size = _card_size
 	slot.pivot_offset = _card_size * 0.5
 	slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var shadow := _GroundShadow.new()
+	shadow.position = Vector2(_card_size.x * 0.5, _card_size.y + SHADOW_BELOW + SHADOW_SIZE.y * 0.5)
+	slot.add_child(shadow)
+	var floater := Control.new()
+	floater.size = _card_size
+	floater.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	slot.add_child(floater)
 	card.size = _card_size
 	card.pivot_offset = _card_size * 0.5
 	# Wrapped labels measure tall before they know their width, and a
 	# Control outside a container never shrinks back by itself.
 	card.minimum_size_changed.connect(func() -> void: card.size = _card_size)
-	slot.add_child(card)
+	floater.add_child(card)
 	var cover := Button.new()
 	cover.flat = true
 	cover.focus_mode = Control.FOCUS_NONE
@@ -118,6 +149,8 @@ func add_card(card: Control, title: String) -> void:
 	slot.add_child(cover)
 	add_child(slot)
 	_slots.append(slot)
+	_floaters.append(floater)
+	_shadows.append(shadow)
 	_cards.append(card)
 	_covers.append(cover)
 	_names.append(title)
@@ -135,6 +168,11 @@ func count() -> int:
 ## The index of the card in front (or turning to the front).
 func front() -> int:
 	return _front
+
+
+## Every card, in the order they were added.
+func get_cards() -> Array[Control]:
+	return _cards.duplicate()
 
 
 ## The card in front.
@@ -185,7 +223,13 @@ func _turn_to(target: float, animated: bool) -> void:
 		_turn.kill()
 	_set_hovered(-1)
 	_goal = target
+	var was := _front
 	_front = posmod(int(target), _slots.size())
+	if animated and _front != was:
+		# A step back (-1) slides the cards right: the left-hand card comes in.
+		var back := posmod(_front - was, _slots.size()) > _slots.size() / 2.0
+		UiSfxPlayer.play_in(get_tree(),
+				UiSfxPlayer.Kind.TURN_RIGHT if back else UiSfxPlayer.Kind.TURN_LEFT)
 	if animated:
 		_turn = create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		_turn.tween_property(self, "_phase", target, TURN_TIME)
@@ -214,13 +258,19 @@ func _place() -> void:
 	for i in n:
 		var a := (float(i) - _phase) * TAU / n
 		var d := (1.0 + cos(a)) * 0.5
-		var bob := sin(_time * FLOAT_SPEED + i * 2.1)
 		var slot := _slots[i]
 		slot.position = Vector2(size.x * 0.5 - _card_size.x * 0.5 + sin(a) * ORBIT_X,
-				lerpf(BACK_RISE, 0.0, d) + bob * FLOAT_AMP)
-		slot.scale = Vector2.ONE * lerpf(BACK_SCALE, 1.0, d)
-		slot.rotation = cos(_time * FLOAT_SPEED * 0.8 + i * 1.3) * FLOAT_TILT
+				lerpf(BACK_DROP, 0.0, d))
+		var s := lerpf(BACK_SCALE, 1.0, d)
+		slot.scale = Vector2(s * lerpf(BACK_SQUASH, 1.0, d), s)
+		slot.rotation = sin(a) * deg_to_rad(SIDE_TILT_DEG)
 		slot.modulate = BACK_TINT.lerp(Color.WHITE, d)
+		# 0 resting, 1 at the top of the bob; a third of a bob apart.
+		var up := 0.5 - 0.5 * cos(TAU * (_time + i * FLOAT_PERIOD / 3.0) / FLOAT_PERIOD)
+		_floaters[i].position.y = -FLOAT_RISE * up
+		var shadow := _shadows[i]
+		shadow.scale = Vector2.ONE * lerpf(1.0, SHADOW_RISEN_SCALE, up)
+		shadow.modulate.a = lerpf(1.0, SHADOW_RISEN_ALPHA, up)
 		_depth[i] = d
 	# Nearest last, so it draws on top and takes the pointer first.
 	var changed := false
@@ -354,6 +404,29 @@ func _set_buttons_focusable(node: Node, on: bool) -> void:
 			if not on and b.has_focus():
 				b.release_focus()
 		_set_buttons_focusable(child, on)
+
+
+## The soft shadow on the ground under a floating card: a radial fade
+## stretched into an ellipse, centred on its position. A [Node2D], so
+## scaling it every frame does not redraw it (scaling a Control does).
+class _GroundShadow:
+	extends Node2D
+
+	static var _fade: GradientTexture2D
+
+	func _init() -> void:
+		if _fade == null:
+			var g := Gradient.new()
+			g.offsets = PackedFloat32Array([0.0, 1.0])
+			g.colors = PackedColorArray([SHADOW_COLOR, Color(SHADOW_COLOR, 0.0)])
+			_fade = GradientTexture2D.new()
+			_fade.gradient = g
+			_fade.fill = GradientTexture2D.FILL_RADIAL
+			_fade.fill_from = Vector2(0.5, 0.5)
+			_fade.fill_to = Vector2(1.0, 0.5)
+
+	func _draw() -> void:
+		draw_texture_rect(_fade, Rect2(-SHADOW_SIZE * 0.5, SHADOW_SIZE), false)
 
 
 func _focus_front() -> void:

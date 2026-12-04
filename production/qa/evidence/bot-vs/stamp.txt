@@ -1,0 +1,8 @@
+Reviewed-Content-Hash: src/menu/bot_robot.gd 20c807471d49c3cbfba944a1c47ae7411b1cbd73
+Reviewed-Content-Hash: src/menu/bot_space_backdrop.gd 5078deb44b96573d82155754f3cb0f332836aa67
+Reviewed-Content-Hash: src/menu/bot_setup_view.gd 99f5d6d80d5b031bfeee0149511ecede25e58dd2
+Reviewed-Content-Hash: src/menu/bot_vs_view.gd c64d7223fedd8a3134eddd72a5a48e0651ce11f7
+Reviewed-Content-Hash: src/menu/menu_screen.gd 40d42eb21b0c491132686f234fbd3b830696fae5
+Reviewed-Content-Hash: src/minigames/bot_config.gd 60af224f811547ddeca265832cd9cd07b2d94e57
+Reviewed-Content-Hash: assets/data/bot_config.tres a9b7bd9db66df06ead2546a2d8ff613253f7738c
+Reviewed-Content-Hash: assets/data/menu_strings.csv 8135bef618e64e43532e2518153221a2a4b37371

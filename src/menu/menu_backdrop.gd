@@ -53,6 +53,10 @@ var _stamp: Texture2D
 var _vignette: GradientTexture2D
 var _shade: GradientTexture2D
 var _time := 0.0
+## The checkerboard, drawn once and slid as a whole; the vignette and the
+## awning above it, drawn once. A frame only moves the board.
+var _board: Node2D
+var _top: Control
 
 
 func _init() -> void:
@@ -68,59 +72,70 @@ func _init() -> void:
 	_shade.fill_from = Vector2(0, 0)
 	_shade.fill_to = Vector2(0, 1)
 	_shade.gradient = _two_stop(0.55, Color(AWNING_SHADE, 0.0), 1.0, AWNING_SHADE)
+	_board = Node2D.new()
+	_board.rotation = deg_to_rad(TILT_DEG)
+	_board.draw.connect(_draw_board)
+	add_child(_board)
+	_top = Control.new()
+	_top.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_top.draw.connect(_draw_top)
+	add_child(_top)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED and _board:
+		_board.queue_redraw()
+		_top.queue_redraw()
 
 
 func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
 	_time = fmod(_time + delta, SLIDE_TIME)
-	queue_redraw()
+	var slide := _time / SLIDE_TIME * TILE
+	_board.position = Vector2(slide, slide).rotated(_board.rotation)
 
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), BOARD_DARK)
-	_draw_board()
-	draw_texture_rect(_vignette, Rect2(Vector2.ZERO, size), false)
-	_draw_awning()
 
 
-## The checkerboard in its own tilted, sliding space: only the tiles that
-## reach the screen are drawn.
+## The checkerboard in its own tilted space, covering the screen wherever
+## the slide (0 to one tile down-right) has moved it.
 func _draw_board() -> void:
-	var slide := _time / SLIDE_TIME * TILE
-	var xf := Transform2D(deg_to_rad(TILT_DEG), Vector2.ZERO) * Transform2D(0.0, Vector2(slide, slide))
-	var inv := xf.affine_inverse()
+	var inv := Transform2D(_board.rotation, Vector2.ZERO).affine_inverse()
 	var lo := Vector2(INF, INF)
 	var hi := Vector2(-INF, -INF)
-	for corner in [Vector2.ZERO, Vector2(size.x, 0), Vector2(0, size.y), size]:
-		var p: Vector2 = inv * corner
+	for corner: Vector2 in [Vector2.ZERO, Vector2(size.x, 0), Vector2(0, size.y), size]:
+		var p := inv * corner
 		lo = lo.min(p)
 		hi = hi.max(p)
-	draw_set_transform_matrix(xf)
+	lo -= Vector2(TILE, TILE)
 	var half := TILE * 0.5
 	for i in range(floori(lo.x / TILE), floori(hi.x / TILE) + 1):
 		for j in range(floori(lo.y / TILE), floori(hi.y / TILE) + 1):
 			var o := Vector2(i, j) * TILE
-			draw_rect(Rect2(o, Vector2(half, half)), BOARD_LIGHT)
-			draw_rect(Rect2(o + Vector2(half, half), Vector2(half, half)), BOARD_LIGHT)
+			_board.draw_rect(Rect2(o, Vector2(half, half)), BOARD_LIGHT)
+			_board.draw_rect(Rect2(o + Vector2(half, half), Vector2(half, half)), BOARD_LIGHT)
 			for at in STAMP_AT:
-				draw_texture_rect(_stamp, Rect2(o + at + STAMP_SHADOW_OFFSET, STAMP_SIZE), false, STAMP_SHADOW)
-				draw_texture_rect(_stamp, Rect2(o + at, STAMP_SIZE), false, STAMP)
-	draw_set_transform_matrix(Transform2D.IDENTITY)
+				_board.draw_texture_rect(_stamp, Rect2(o + at + STAMP_SHADOW_OFFSET, STAMP_SIZE), false, STAMP_SHADOW)
+				_board.draw_texture_rect(_stamp, Rect2(o + at, STAMP_SIZE), false, STAMP)
 
 
-func _draw_awning() -> void:
+func _draw_top() -> void:
+	_top.draw_texture_rect(_vignette, Rect2(Vector2.ZERO, size), false)
 	var r := STRIPE_W * 0.5
 	var count := ceili(size.x / STRIPE_W) + 1
 	for k in count:
-		draw_circle(Vector2(k * STRIPE_W + r, STRIPE_H + SCALLOP_SHADOW_DROP), r, SCALLOP_SHADOW, true, -1.0, true)
+		_top.draw_circle(Vector2(k * STRIPE_W + r, STRIPE_H + SCALLOP_SHADOW_DROP), r, SCALLOP_SHADOW, true, -1.0, true)
 	for k in count:
 		var c := STRIPE_ORANGE if k % 2 == 0 else STRIPE_CREAM
-		draw_rect(Rect2(k * STRIPE_W, 0, STRIPE_W, STRIPE_H), c)
-		draw_circle(Vector2(k * STRIPE_W + r, STRIPE_H), r, c, true, -1.0, true)
-	draw_texture_rect(_shade, Rect2(0, 0, size.x, AWNING_SHADE_H), false)
-	draw_rect(Rect2(0, 0, size.x, TOP_BAR_H), TOP_BAR)
-	draw_rect(Rect2(0, TOP_BAR_H, size.x, 3), TOP_BAR_SHADOW)
+		_top.draw_rect(Rect2(k * STRIPE_W, 0, STRIPE_W, STRIPE_H), c)
+		_top.draw_circle(Vector2(k * STRIPE_W + r, STRIPE_H), r, c, true, -1.0, true)
+	_top.draw_texture_rect(_shade, Rect2(0, 0, size.x, AWNING_SHADE_H), false)
+	_top.draw_rect(Rect2(0, 0, size.x, TOP_BAR_H), TOP_BAR)
+	_top.draw_rect(Rect2(0, TOP_BAR_H, size.x, 3), TOP_BAR_SHADOW)
 
 
 static func _two_stop(a_at: float, a: Color, b_at: float, b: Color) -> Gradient:

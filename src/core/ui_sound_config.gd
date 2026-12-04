@@ -15,5 +15,11 @@ extends Resource
 ## Each click is played at a random pitch in [1 - jitter, 1 + jitter], so
 ## a run of taps does not sound like a machine gun.
 @export_range(0.0, 0.3) var click_pitch_jitter: float = 0.06
+## The menu cards turning one step: sliding right, the card on the left
+## comes in (18 "pi-kon!"); sliding left, the card on the right comes in
+## (19 "ko-pin!").
+@export var turn_right_sound: AudioStream
+@export var turn_left_sound: AudioStream
+@export var turn_volume_db: float = -4.0
 ## Sounds that can overlap (quick taps).
 @export_range(1, 8) var voices: int = 4

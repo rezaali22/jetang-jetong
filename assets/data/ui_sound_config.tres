@@ -3,6 +3,8 @@
 [ext_resource type="Script" path="res://src/core/ui_sound_config.gd" id="1_cfg"]
 [ext_resource type="AudioStream" path="res://assets/audio/ui/select_wung.mp3" id="2_select"]
 [ext_resource type="AudioStream" path="res://assets/audio/ui/click_alt.mp3" id="4_click_alt"]
+[ext_resource type="AudioStream" path="res://assets/audio/ui/card_turn_right.mp3" id="6_turn_right"]
+[ext_resource type="AudioStream" path="res://assets/audio/ui/card_turn_left.mp3" id="7_turn_left"]
 
 [resource]
 script = ExtResource("1_cfg")
@@ -11,4 +13,7 @@ select_volume_db = -4.0
 click_sounds = Array[AudioStream]([ExtResource("4_click_alt")])
 click_volume_db = -2.0
 click_pitch_jitter = 0.0
+turn_right_sound = ExtResource("6_turn_right")
+turn_left_sound = ExtResource("7_turn_left")
+turn_volume_db = -4.0
 voices = 4
