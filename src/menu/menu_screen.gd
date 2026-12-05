@@ -6,9 +6,12 @@
 ## open Settings.
 ##
 ## Where each card goes:
-##   Main Sendiri  -> "Pilih minigame" ([MinigameSelectView]) -> the round ([MinigameRoundView])
-##   Lawan Bot     -> pick the bot ([BotSetupView]) -> the VS splash ([BotVsView])
-##                    -> "Pilih minigame" -> the round
+##   Main Sendiri  -> "Pilih karakter" ([CharSelectView]) -> "Pilih minigame"
+##                    ([MinigameSelectView]) -> the round ([MinigameRoundView])
+##   Lawan Bot     -> pick the bot ([BotSetupView]) -> "Pilih karakter"
+##                    -> the VS splash ([BotVsView]) -> "Pilih minigame" -> the round
+## The character picked is kept only while the menu is open (it marks the
+## next "Pilih karakter" and shows on the VS splash); it is not saved.
 ##   Buat room     -> a new room's lobby ([LobbyView])
 ##   Gabung        -> the room-code card ([RoomInputDialog]) -> that room's lobby
 ## Signed in with a real account, rooms are shared online
@@ -17,9 +20,11 @@
 ##
 ## Dev shortcuts (after "--"):
 ##   --menu-card=<n>              card n (0-2) in front (screenshots)
-##   --menu-view=lobby|lobby-guest|settings|feedback|pick|pick-bot|bots|bots-vs|join|invite
+##   --menu-view=lobby|lobby-guest|settings|feedback|pick|pick-bot|bots|bots-vs|chars|chars-bot|join|invite
 ##       open there (screenshots); "invite" shows a sample invite banner;
-##       "bots-vs" is the VS splash, held until tapped
+##       "bots-vs" is the VS splash, held until tapped; "chars" is "Pilih
+##       karakter" for Main Sendiri, "chars-bot" for Lawan Bot
+##   --menu-char=<character id>   the character picked (screenshots)
 ##   --menu-bot=<difficulty id>   the bot picked on "Lawan Bot" (screenshots)
 ##   --menu-view=tear             the front ticket's stub tears off (and
 ##       comes back), nothing opens (screenshots of the animation)
@@ -71,6 +76,8 @@ var room_service: RoomService
 var catalog: MinigameCatalog
 ## "Lawan Bot" choices; loaded from [constant BotConfig.DEFAULT_PATH] when unset.
 var bot_config: BotConfig
+## "Pilih karakter" choices; loaded from [constant CharSelectConfig.DEFAULT_PATH] when unset.
+var char_config: CharSelectConfig
 ## The stand-in round's numbers; loaded from
 ## [constant MinigameRoundConfig.DEFAULT_PATH] when unset.
 var round_config: MinigameRoundConfig
@@ -97,6 +104,10 @@ var _round: MinigameRoundView
 var _bot_setup: BotSetupView
 ## The VS splash between "Lawan Bot" and the picker.
 var _vs: BotVsView
+## "Pilih karakter", before the picker (Main Sendiri) or the VS splash.
+var _char_select: CharSelectView
+## The character picked this session ("" until the first pick).
+var _character := ""
 ## The "Lawan Bot" choices, kept while the menu is open.
 var _bot_choice: BotMatchSetup
 ## The last minigame picked, marked when the picker opens again.
@@ -132,6 +143,8 @@ func _ready() -> void:
 		catalog = load(MinigameCatalog.DEFAULT_PATH)
 	if bot_config == null:
 		bot_config = load(BotConfig.DEFAULT_PATH)
+	if char_config == null:
+		char_config = load(CharSelectConfig.DEFAULT_PATH)
 	if round_config == null:
 		round_config = load(MinigameRoundConfig.DEFAULT_PATH)
 	_bot_choice = BotMatchSetup.from_config(bot_config)
@@ -156,6 +169,10 @@ func _ready() -> void:
 			var bot_id := arg.get_slice("=", 1)
 			if bot_config.difficulty_ids.has(bot_id):
 				_bot_choice.difficulty = bot_id
+		elif arg.begins_with("--menu-char="):
+			var char_id := arg.get_slice("=", 1)
+			if char_config.ids.has(char_id):
+				_character = char_id
 	if room_service == null:
 		room_service = _make_room_service(mock_rooms or not view.is_empty())
 	_build()
@@ -192,6 +209,11 @@ func _ready() -> void:
 			_open_bot_setup()
 			_open_vs(_bot_choice)
 			_vs.hold = true
+		"chars":
+			_open_solo()
+		"chars-bot":
+			_open_bot_setup()
+			_pick_character_for_bot(_bot_choice)
 		"join":
 			_open_join()
 		"invite":
@@ -320,7 +342,7 @@ func _solo_card() -> MenuTicket:
 	var ticket := MenuTicket.new(TICKET_SOLO, TICKET_SOLO_DARK, "000127", TicketIcon.Kind.SOLO,
 			"UI_MENU_SOLO", "UI_MENU_SOLO_BODY", "UI_MENU_TICKET_SOLO")
 	var start := ticket.add_button("UI_MENU_START")
-	start.pressed.connect(_on_card_press.bind(ticket, func() -> void: _open_picker(tr("UI_MENU_SOLO"))))
+	start.pressed.connect(_on_card_press.bind(ticket, _open_solo))
 	return ticket
 
 
@@ -482,13 +504,55 @@ func _dev_minigame() -> String:
 	return _last_minigame if catalog.ids.has(_last_minigame) else catalog.ids[0]
 
 
+## Main Sendiri: "Pilih karakter", then "Pilih minigame".
+func _open_solo() -> void:
+	_open_char_select(func() -> void: _open_picker(tr("UI_MENU_SOLO")))
+
+
+## Lawan Bot after the bot is picked: "Pilih karakter" over "Lawan Bot",
+## then the VS splash for [param s].
+func _pick_character_for_bot(s: BotMatchSetup) -> void:
+	_open_char_select(func() -> void: _open_vs(s))
+
+
+## "Pilih karakter" as a full page; once a character is confirmed it is
+## kept in [member _character] and [param next] runs.
+func _open_char_select(next: Callable) -> void:
+	if _char_select or _picker or _vs:
+		return
+	_cover_home()
+	if _bot_setup:
+		_bot_setup.visible = false
+	_char_select = CharSelectView.new(char_config, _character)
+	_char_select.chosen.connect(func(id: String) -> void:
+		_character = id
+		_close_char_select(_bot_setup != null)
+		next.call())
+	_char_select.back.connect(_close_char_select.bind(true))
+	_show_page(_char_select)
+
+
+## Takes "Pilih karakter" away; with [param restore], the page under it
+## ("Lawan Bot", else the cards) shows again.
+func _close_char_select(restore: bool) -> void:
+	if _char_select:
+		_dismiss(_char_select)
+		_char_select = null
+	if not restore:
+		return
+	if _bot_setup:
+		_bot_setup.visible = true
+	else:
+		_uncover_home()
+
+
 func _open_bot_setup() -> void:
 	if _bot_setup:
 		return
 	_cover_home()
 	_bot_setup = BotSetupView.new(bot_config, _bot_choice)
 	_bot_setup.back.connect(_close_bot_setup)
-	_bot_setup.pick_requested.connect(_open_vs)
+	_bot_setup.pick_requested.connect(_pick_character_for_bot)
 	_show_page(_bot_setup)
 
 
@@ -497,7 +561,7 @@ func _open_vs(s: BotMatchSetup) -> void:
 	if _vs or _picker:
 		return
 	settings.vibrate()
-	_vs = BotVsView.new(bot_config, s, _nickname(), _face.color)
+	_vs = BotVsView.new(bot_config, s, _nickname(), _face.color, char_config.portrait_of(_character))
 	_vs.finished.connect(func() -> void:
 		_close_vs()
 		_open_picker(BotSetupView.chip_text(s), s))
@@ -791,6 +855,8 @@ func _go_back(from_system: bool) -> void:
 		_round.handle_back()
 	elif _picker:
 		_picker.handle_back()
+	elif _char_select:
+		_char_select.handle_back()
 	elif _vs:
 		_vs.handle_back()
 	elif _bot_setup:

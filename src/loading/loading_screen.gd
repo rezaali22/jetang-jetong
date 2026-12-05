@@ -1,7 +1,12 @@
-## Loading screen, as in the clickable prototype: a random scene with its
-## line ("Udah otw...", "Already on my way..." in English) in big outlined
-## Baloo 2 at the bottom right, an orange progress bar under it, and the
-## lofi loading theme playing.
+## Loading screen, as in the clickable prototype: a random 2.5D scene (night
+## market, rocket, playground or amusement park) drawn as chunky pixels under
+## CRT scanlines, "Loading..." in big outlined Baloo 2 at the bottom centre,
+## a 15-segment bar under it, and the lofi loading theme playing.
+##
+## The scene is built from separate layers ([LoadingSceneView]): the scene
+## itself holds still while its lights twinkle, each on its own beat. Camera
+## sway, push-in and the prototype's other motions (wheel, lanterns, swings)
+## are in [LoadingConfig] and off by default.
 ##
 ## Stays at least [member LoadingConfig.min_seconds]. If
 ## [member target_scene_path] is set, that scene loads in the background
@@ -18,21 +23,8 @@ extends Control
 
 signal finished
 
-## The prototype's outline and shadow ink.
-const INK := Color("1b1340")
-## Text: 12 px stroke, 7 px drop, 48 px from the right, 74 px from the bottom.
-const OUTLINE := 12
-const SHADOW_DROP := 7
-const TEXT_RIGHT := 48.0
-const TEXT_BOTTOM := 74.0
-## Baloo 2's line box is taller than the prototype's line-height 1; this
-## moves the label down so the letters sit where the prototype puts them.
-const TEXT_BASELINE_FIX := 40.0
-## Progress bar: 360 x 18, 52 px from the right, 36 px from the bottom.
-const BAR_SIZE := Vector2(360, 18)
-const BAR_RIGHT := 52.0
-const BAR_BOTTOM := 36.0
-const BAR_BORDER := 3
+const PIXEL_SHADER := preload("res://assets/shaders/canvas_loading_pixel.gdshader")
+const CRT_SHADER := preload("res://assets/shaders/canvas_loading_crt.gdshader")
 ## Quietest level the music fades from and to, in dB.
 const SILENT_DB := -40.0
 
@@ -48,13 +40,17 @@ var force_index: int = -1
 ## Language code ("id", "en", ...). Injectable for tests; the game's
 ## current language otherwise (Settings, else the phone's).
 var language: String = ""
+## Starts the scene's loops this many seconds in. Dev screenshots.
+var scene_time: float = 0.0
 
 var _elapsed: float = 0.0
 var _leaving: bool = false
-var _fill: Panel
 var _shown: float = 0.0
 var _music: AudioStreamPlayer
 var _progress := []
+var _segments: Array[ColorRect] = []
+var _crt: ColorRect
+var _view: LoadingSceneView
 
 
 func _init() -> void:
@@ -90,58 +86,41 @@ static func progress_of(elapsed: float, min_seconds: float, load_fraction: float
 
 
 func _build() -> void:
-	var black := ColorRect.new()
-	black.color = JJPalette.BLACK
-	black.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(black)
-
-	var bg := TextureRect.new()
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	var text := config.text_default
+	var scene: LoadingScene = null
+	var entry: LoadingEntry = null
 	if not config.entries.is_empty():
 		var index := pick_index(config.entries.size(), _last_index, rng)
 		if force_index >= 0:
 			index = clampi(force_index, 0, config.entries.size() - 1)
 		_last_index = index
-		var entry := config.entries[index]
-		bg.texture = entry.background
+		entry = config.entries[index]
 		text = config.text_for(entry, language)
-	add_child(bg)
+		if not entry.scene_path.is_empty():
+			scene = load(entry.scene_path) as LoadingScene
+	if scene == null:
+		push_error("LoadingScreen: no scene to show")
+		scene = LoadingScene.new()
 
-	var line := _make_text(text, config.font_size)
-	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	line.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	line.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	line.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	line.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	line.offset_right = -TEXT_RIGHT
-	line.offset_bottom = -TEXT_BOTTOM + TEXT_BASELINE_FIX
+	var back := ColorRect.new()
+	back.color = scene.background
+	back.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(back)
+
+	_add_scene(scene, entry)
+	var line := _make_text(text)
 	add_child(line)
-
-	var bar := Panel.new()
-	bar.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	bar.offset_left = -BAR_RIGHT - BAR_SIZE.x
-	bar.offset_right = -BAR_RIGHT
-	bar.offset_top = -BAR_BOTTOM - BAR_SIZE.y
-	bar.offset_bottom = -BAR_BOTTOM
-	bar.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
-	bar.add_theme_stylebox_override("panel", PlayUi.box(PlayUi.PURPLE_DEEP, Color(0, 0, 0, 0), 0, 999))
-	bar.accessibility_name = text
-	add_child(bar)
-	_fill = Panel.new()
-	_fill.position = Vector2.ZERO
-	_fill.size = Vector2(0, BAR_SIZE.y)
-	_fill.add_theme_stylebox_override("panel", PlayUi.box(PlayUi.ORANGE, Color(0, 0, 0, 0), 0, 0))
-	bar.add_child(_fill)
-	# The white rim goes on top, so the fill never covers it.
-	var rim := Panel.new()
-	rim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	var rim_box := PlayUi.box(Color(0, 0, 0, 0), PlayUi.WHITE, BAR_BORDER, 999)
-	rim_box.draw_center = false
-	rim.add_theme_stylebox_override("panel", rim_box)
-	bar.add_child(rim)
+	_crt = ColorRect.new()
+	_crt.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var crt_mat := ShaderMaterial.new()
+	crt_mat.shader = CRT_SHADER
+	crt_mat.set_shader_parameter("line_alpha", config.crt_line_alpha)
+	crt_mat.set_shader_parameter("vignette_alpha", config.crt_vignette_alpha)
+	_crt.material = crt_mat
+	add_child(_crt)
+	add_child(_make_bar(text))
+	resized.connect(_fit_crt)
+	_fit_crt()
 
 	for child in find_children("*", "Control", true, false):
 		(child as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -149,39 +128,120 @@ func _build() -> void:
 	modulate.a = 0.0
 	var fade := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	fade.tween_property(self, "modulate:a", 1.0, config.fade_seconds)
-	_pop_in(line, 0.3)
 
 
-func _make_text(text: String, font_size: int) -> Label:
+## The scene renders into a small viewport, one pixel per
+## [member LoadingConfig.pixel_size] design px, then is blown up with nearest
+## filtering and posterized: the prototype's pixel filter.
+func _add_scene(scene: LoadingScene, entry: LoadingEntry) -> void:
+	var px := maxi(config.pixel_size, 1)
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(LoadingScene.DESIGN_SIZE / px)
+	viewport.disable_3d = true
+	viewport.transparent_bg = false
+	viewport.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(viewport)
+	_view = LoadingSceneView.new()
+	_view.scene = scene
+	_view.scale = Vector2.ONE / px
+	_view.drift = config.camera_drift
+	_view.drift_seconds = config.camera_drift_seconds
+	_view.push_in = config.camera_push_in
+	_view.push_seconds = config.min_seconds
+	var motions := config.motions.duplicate()
+	if entry:
+		motions.append_array(entry.extra_motions)
+	_view.motions = motions
+	_view.bokeh_float = config.bokeh_float
+	if entry and entry.birds > 0:
+		var birds := LoadingBirds.new()
+		birds.count = entry.birds
+		birds.band = entry.birds_band
+		birds.color = config.bird_color
+		birds.wingspan = config.bird_wingspan
+		birds.stroke = config.bird_stroke
+		birds.speed = config.bird_speed
+		birds.flap_seconds = config.bird_flap_seconds
+		birds.first_seconds = config.bird_first_seconds
+		birds.gap_seconds = config.bird_gap_seconds
+		_view.add_extra(birds, entry.birds_after_layer)
+	_view.time = scene_time
+	viewport.add_child(_view)
+
+	var shown := TextureRect.new()
+	shown.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shown.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shown.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	shown.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	shown.texture = viewport.get_texture()
+	var mat := ShaderMaterial.new()
+	mat.shader = PIXEL_SHADER
+	mat.set_shader_parameter("levels", config.color_levels)
+	mat.set_shader_parameter("dither", config.color_dither)
+	shown.material = mat
+	add_child(shown)
+
+
+func _make_text(text: String) -> Label:
 	var label := Label.new()
 	label.text = text
 	label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	label.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	label.offset_bottom = -config.text_bottom
 	var settings := LabelSettings.new()
 	settings.font = PlayUi.display_font(800)
-	settings.font_size = font_size
+	settings.font_size = config.font_size
 	settings.line_spacing = 0.0
 	settings.font_color = JJPalette.WHITE
-	settings.outline_size = OUTLINE
-	settings.outline_color = INK
-	settings.shadow_color = INK
-	settings.shadow_size = OUTLINE
-	settings.shadow_offset = Vector2(0, SHADOW_DROP)
+	settings.outline_size = config.text_outline
+	settings.outline_color = config.text_ink
+	settings.shadow_color = config.text_ink
+	settings.shadow_size = config.text_outline
+	settings.shadow_offset = Vector2(0, config.text_shadow_drop)
 	label.label_settings = settings
-	label.resized.connect(func() -> void: label.pivot_offset = label.size * Vector2(0.85, 0.5))
+	# Baloo 2's line box has room under the baseline that CSS line-height 1
+	# does not; drop the label by it so the letters sit where the prototype's do.
+	var font := settings.font
+	label.offset_bottom += font.get_descent(config.font_size) * 0.5
 	return label
 
 
-func _pop_in(label: Label, delay: float) -> void:
-	label.scale = Vector2(0.2, 0.2)
-	label.modulate.a = 0.0
-	var t := create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	t.tween_interval(delay)
-	t.tween_property(label, "modulate:a", 1.0, 0.1)
-	t.parallel().tween_property(label, "scale", Vector2.ONE, 0.35)
-	t.tween_callback(func() -> void:
-		var bob := create_tween().set_loops().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		bob.tween_property(label, "scale", Vector2(1.04, 1.04), 0.5)
-		bob.tween_property(label, "scale", Vector2.ONE, 0.5))
+func _make_bar(text: String) -> Panel:
+	var size_px := config.bar_size
+	var bar := Panel.new()
+	bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	bar.offset_left = -size_px.x * 0.5
+	bar.offset_right = size_px.x * 0.5
+	bar.offset_top = -config.bar_bottom - size_px.y
+	bar.offset_bottom = -config.bar_bottom
+	bar.add_theme_stylebox_override("panel", PlayUi.box(config.bar_back, config.bar_rim, config.bar_border, 0))
+	bar.accessibility_name = text
+	var inset := config.bar_border + config.bar_padding
+	var n := maxi(config.bar_segments, 1)
+	var inner := size_px - Vector2(inset, inset) * 2.0
+	var seg_w := (inner.x - config.bar_gap * (n - 1)) / n
+	for i in n:
+		var seg := ColorRect.new()
+		seg.color = config.bar_fill
+		seg.position = Vector2(inset + i * (seg_w + config.bar_gap), inset)
+		seg.size = Vector2(seg_w, inner.y)
+		seg.visible = false
+		bar.add_child(seg)
+		_segments.append(seg)
+	return bar
+
+
+## Scanlines are 2 of every 4 design px, so the shader needs screen px per
+## design px: the scene's cover scale times the window's stretch.
+func _fit_crt() -> void:
+	var cover := maxf(size.x / LoadingScene.DESIGN_SIZE.x, size.y / LoadingScene.DESIGN_SIZE.y)
+	var stretch := get_global_transform_with_canvas().get_scale().y
+	(_crt.material as ShaderMaterial).set_shader_parameter("design_scale", maxf(cover * stretch, 0.1))
 
 
 func _start_music() -> void:
@@ -208,11 +268,16 @@ func _process(delta: float) -> void:
 		still_loading = status == ResourceLoader.THREAD_LOAD_IN_PROGRESS
 		loaded = float(_progress[0]) if still_loading and not _progress.is_empty() else 1.0
 	_shown = lerpf(_shown, progress_of(_elapsed, config.min_seconds, loaded), minf(1.0, delta * 8.0))
-	_fill.size.x = BAR_SIZE.x * _shown
+	_light(LoadingConfig.lit_segments(_shown, _segments.size()))
 	if _elapsed < config.min_seconds or still_loading:
 		return
-	_fill.size.x = BAR_SIZE.x
+	_light(_segments.size())
 	_leave()
+
+
+func _light(count: int) -> void:
+	for i in _segments.size():
+		_segments[i].visible = i < count
 
 
 func _leave() -> void:

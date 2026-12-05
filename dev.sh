@@ -97,10 +97,6 @@ build_models() {
 }
 
 build_assets() {
-  say "Loading backgrounds (SVG)"
-  python3 -I tools/asset-pipeline/make_loading_backgrounds.py >/dev/null
-  ok "assets/images/loading/*.svg"
-
   say "Boot audio (studio sting + title loop)"
   python3 -I tools/asset-pipeline/make_boot_audio.py >/dev/null
   ok "assets/audio/*.wav"

@@ -2,43 +2,73 @@
 
 [ext_resource type="Script" path="res://src/loading/loading_config.gd" id="1_cfg"]
 [ext_resource type="Script" path="res://src/loading/loading_entry.gd" id="2_entry"]
-[ext_resource type="Texture2D" path="res://assets/images/loading/proto_01_kamar_mandi.svg" id="3_bg1"]
-[ext_resource type="Texture2D" path="res://assets/images/loading/proto_02_ruang_makeup.svg" id="4_bg2"]
-[ext_resource type="Texture2D" path="res://assets/images/loading/proto_03_kamar_tidur.svg" id="5_bg3"]
-[ext_resource type="Texture2D" path="res://assets/images/loading/proto_04_depan_rumah.svg" id="6_bg4"]
 [ext_resource type="AudioStream" path="res://assets/audio/loading_theme_lofi.mp3" id="7_music"]
 
-[sub_resource type="Resource" id="Resource_mandi"]
+[sub_resource type="Resource" id="Resource_pasar"]
 script = ExtResource("2_entry")
-background = ExtResource("3_bg1")
-text_id = "Udah otw..."
-text_en = "Already on my way..."
+scene_path = "res://assets/data/loading_scenes/loading_scene_1.tres"
+text_id = "Loading..."
+text_en = "Loading..."
 
-[sub_resource type="Resource" id="Resource_makeup"]
+[sub_resource type="Resource" id="Resource_roket"]
 script = ExtResource("2_entry")
-background = ExtResource("4_bg2")
-text_id = "Bentar lagi siap-siap..."
-text_en = "Getting ready..."
+scene_path = "res://assets/data/loading_scenes/loading_scene_2.tres"
+text_id = "Loading..."
+text_en = "Loading..."
 
-[sub_resource type="Resource" id="Resource_tidur"]
+[sub_resource type="Resource" id="Resource_taman"]
 script = ExtResource("2_entry")
-background = ExtResource("5_bg3")
-text_id = "Bentar lagi otw..."
-text_en = "Leaving soon..."
+scene_path = "res://assets/data/loading_scenes/loading_scene_3.tres"
+text_id = "Loading..."
+text_en = "Loading..."
+extra_motions = PackedStringArray("swing")
+birds = 4
+birds_after_layer = 4
+birds_band = Vector2(200, 280)
 
-[sub_resource type="Resource" id="Resource_rumah"]
+[sub_resource type="Resource" id="Resource_hiburan"]
 script = ExtResource("2_entry")
-background = ExtResource("6_bg4")
-text_id = "Bentar lagi nyampe..."
-text_en = "Almost there..."
+scene_path = "res://assets/data/loading_scenes/loading_scene_4.tres"
+text_id = "Loading..."
+text_en = "Loading..."
 
 [resource]
 script = ExtResource("1_cfg")
-entries = Array[ExtResource("2_entry")]([SubResource("Resource_mandi"), SubResource("Resource_makeup"), SubResource("Resource_tidur"), SubResource("Resource_rumah")])
+entries = Array[ExtResource("2_entry")]([SubResource("Resource_pasar"), SubResource("Resource_roket"), SubResource("Resource_taman"), SubResource("Resource_hiburan")])
 text_default = "Loading..."
 indonesian_languages = PackedStringArray("id", "in")
 min_seconds = 5.0
 fade_seconds = 0.4
-font_size = 76
+font_size = 54
+text_ink = Color(0.235294, 0.0745098, 0.380392, 1)
+text_outline = 9
+text_shadow_drop = 5.0
+text_bottom = 50.0
+bar_segments = 15
+bar_size = Vector2(260, 16)
+bar_bottom = 22.0
+bar_border = 3
+bar_padding = 3.0
+bar_gap = 3.0
+bar_back = Color(0.235294, 0.0745098, 0.380392, 1)
+bar_rim = Color(1, 1, 1, 1)
+bar_fill = Color(0.941176, 0.435294, 0.054902, 1)
+camera_drift = Vector2(0, 0)
+camera_drift_seconds = Vector2(9, 6.5)
+camera_push_in = 0.0
+motions = PackedStringArray("flame")
+bokeh_float = false
+bird_color = Color(0.235294, 0.0745098, 0.380392, 1)
+bird_wingspan = 52.0
+bird_stroke = 7.0
+bird_speed = 300.0
+bird_flap_seconds = 0.5
+bird_first_seconds = 0.3
+bird_gap_seconds = 2.0
+pixel_size = 4
+color_levels = 8.0
+color_dither = 0.3
+crt_line_alpha = 0.2
+crt_vignette_alpha = 0.55
 music = ExtResource("7_music")
 music_volume_db = -6.0

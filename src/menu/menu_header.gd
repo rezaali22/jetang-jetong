@@ -18,14 +18,14 @@ var _chip: PanelContainer
 
 
 ## [param title_key] is a translation key; [param chip_text] is shown as
-## given ("" hides the pill).
-func _init(title_key: String, chip_text: String = "") -> void:
+## given ("" hides the pill); [param title_size] is the title's text size.
+func _init(title_key: String, chip_text: String = "", title_size: int = TITLE_SIZE) -> void:
 	add_theme_constant_override("separation", 16)
 	var back := PlayUi.icon_button(PlayIcon.Kind.BACK, "UI_BACK")
 	back.pressed.connect(func() -> void: back_pressed.emit())
 	UiSfxPlayer.mark(back, UiSfxPlayer.Kind.CLICK)
 	add_child(back)
-	var title := PlayUi.heading(title_key, TITLE_SIZE, PlayUi.ORANGE)
+	var title := PlayUi.heading(title_key, title_size, PlayUi.ORANGE)
 	title.uppercase = true
 	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	title.add_theme_color_override("font_outline_color", PlayUi.WHITE)

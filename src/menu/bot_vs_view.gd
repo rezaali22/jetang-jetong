@@ -2,13 +2,14 @@
 ## clickable prototype's BotVs screen: the screen splits on a slant, the
 ## player's purple half sliding in from the left and the bot's half (in its
 ## difficulty colour) from the right, the player's face and name on one
-## side and the bot's robot ([BotRobot]) on the other. A lightning "VS"
+## side (the character picked on "Pilih Karakter", else their initial)
+## and the bot's robot ([BotRobot]) on the other. A lightning "VS"
 ## slams down in the middle with a gong, "SIAP-SIAP!" drops in on top and
 ## "Ketuk untuk lanjut" pulses at the bottom. It moves on by itself after
 ## [member BotConfig.vs_seconds]; a tap moves on at once.
 ##
 ## Example:
-##   var vs := BotVsView.new(bots, setup, "Dimas", PlayUi.ORANGE)
+##   var vs := BotVsView.new(bots, setup, "Dimas", PlayUi.ORANGE, chars.portrait_of("koboi"))
 ##   vs.finished.connect(open_picker)
 ##   vs.back.connect(close_vs)
 ##   add_child(vs)
@@ -37,6 +38,8 @@ const READY_DELAY := 0.55
 const READY_TIME := 0.6
 const TAP_DELAY := 1.0
 const TAP_PULSE := 1.2
+## The picked character's portrait on the player's side.
+const PORTRAIT_SIZE := Vector2(280, 280)
 
 var config: BotConfig
 var setup: BotMatchSetup
@@ -59,8 +62,10 @@ var _timer: Timer
 var _done := false
 
 
-## [param nickname] and [param face_color] draw the player's side.
-func _init(p_config: BotConfig, p_setup: BotMatchSetup, nickname: String, face_color: Color) -> void:
+## [param nickname] and [param face_color] draw the player's side;
+## [param portrait] (the picked character) replaces the initial when set.
+func _init(p_config: BotConfig, p_setup: BotMatchSetup, nickname: String, face_color: Color,
+		portrait: Texture2D = null) -> void:
 	config = p_config
 	setup = p_setup
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -76,8 +81,17 @@ func _init(p_config: BotConfig, p_setup: BotMatchSetup, nickname: String, face_c
 	add_child(_bot_half)
 
 	var stage := PlayUi.make_stage(self)
-	_player = _who(_Face.new(nickname, face_color), Vector2(200, 200), "UI_BOT_VS_YOU", nickname, false)
-	_player.position = Vector2(40, 220)
+	if portrait:
+		var art := TextureRect.new()
+		art.texture = portrait
+		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_player = _who(art, PORTRAIT_SIZE, "UI_BOT_VS_YOU", nickname, false)
+		_player.position = Vector2(40, 170)
+	else:
+		_player = _who(_Face.new(nickname, face_color), Vector2(200, 200), "UI_BOT_VS_YOU", nickname, false)
+		_player.position = Vector2(40, 220)
 	stage.add_child(_player)
 	var robot := BotRobot.new(BotSetupView.robot_kind(index, config.difficulty_ids.size()), bot_color)
 	_bot = _who(robot, Vector2(300, 340), "UI_BOT_VS_BOT", BotConfig.difficulty_key(setup.difficulty), true)
