@@ -83,8 +83,7 @@ func _init(p_config: BotConfig, p_setup: BotMatchSetup) -> void:
 	_pick = PlayUi.button("UI_BOT_PICK", PlayUi.Kind.PRIMARY, 60)
 	_pick.custom_minimum_size.x = 260
 	_pick.add_theme_font_size_override("font_size", 26)
-	# The VS screen's gong answers this tap.
-	UiSfxPlayer.mark(_pick, UiSfxPlayer.Kind.NONE)
+	UiSfxPlayer.mark(_pick, UiSfxPlayer.Kind.SELECT)
 	_pick.pressed.connect(func() -> void: pick_requested.emit(setup))
 	actions.add_child(_pick)
 	_stage.add_child(actions)

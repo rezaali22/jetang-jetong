@@ -40,9 +40,9 @@ Verify `.claude/skills/[name]/SKILL.md` exists. If not, stop with:
 "Skill '[name]' not found."
 
 Glob `CCGS Skill Testing Framework/catalog.yaml`. When it exists, say so first:
-"`CCGS Skill Testing Framework/` was renamed `studio-tests/` in 1.2.0, and this
-skill reads only `studio-tests/`. Move any specs you wrote there; UPGRADING.md
-(v1.1.3 → v1.2.0, `studio-tests/`) says how." Then go on.
+"`CCGS Skill Testing Framework/` was renamed `.claude/studio-tests/` in 1.2.0, and this
+skill reads only `.claude/studio-tests/`. Move any specs you wrote there; UPGRADING.md
+(v1.1.3 → v1.2.0, `.claude/studio-tests/`) says how." Then go on.
 
 ---
 
@@ -67,7 +67,7 @@ If baseline is 0 FAILs and 0 WARNs, note it and proceed to Phase 2b.
 
 ### Phase 2b: Category Baseline
 
-Look up the skill's `category:` field in `studio-tests/catalog.yaml`.
+Look up the skill's `category:` field in `.claude/studio-tests/catalog.yaml`.
 
 If no `category:` field is found, display:
 "Category: not yet assigned — skipping category checks."

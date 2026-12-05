@@ -4,7 +4,7 @@
 [ext_resource type="AudioStream" path="res://assets/audio/rah_creatives_studio.mp3" id="2_sting"]
 [ext_resource type="Texture2D" path="res://assets/images/logo/rah_creatives_logo.svg" id="5_logo"]
 [ext_resource type="AudioStream" path="res://assets/audio/title_theme_city_pop.mp3" id="3_theme"]
-[ext_resource type="AudioStream" path="res://assets/audio/start_kaget.wav" id="4_start"]
+[ext_resource type="AudioStream" path="res://assets/audio/ui/select_wung.mp3" id="4_start"]
 
 [resource]
 script = ExtResource("1_cfg")
@@ -25,7 +25,7 @@ copyright_text = "© 2026 RAH Creatives"
 title_music = ExtResource("3_theme")
 title_music_volume_db = -4.0
 title_start_sound = ExtResource("4_start")
-title_start_sound_volume_db = 0.0
+title_start_sound_volume_db = -4.0
 next_scene_path = "res://src/onboarding/onboarding_screen.tscn"
 fade_seconds = 0.9
 gap_seconds = 0.4

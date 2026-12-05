@@ -72,24 +72,46 @@ var _buttons: VBoxContainer
 var _badge: _ScissorsMark
 var _torn := false
 var _tear: Tween
+var _body: Label
+var _valid: Label
+var _body_key: String
+var _valid_key: String
+var _params: Dictionary
 
 
 ## [param color] fills the ticket, [param dark] is its text and button-text
 ## colour. [param title_key], [param body_key] and [param valid_key] are
-## shown as given (keys or text already filled in); [param number] is the
-## printed serial.
+## translation keys; [param params] fills placeholders such as {max} in the
+## body and valid lines, again whenever the language changes.
+## [param number] is the printed serial.
 func _init(color: Color, dark: Color, number: String, icon: TicketIcon.Kind,
-		title_key: String, body_key: String, valid_key: String) -> void:
+		title_key: String, body_key: String, valid_key: String, params: Dictionary = {}) -> void:
 	_color = color
 	_dark = dark
+	_body_key = body_key
+	_valid_key = valid_key
+	_params = params
 	custom_minimum_size = SIZE
 	size = SIZE
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_build_top(number, icon, title_key, body_key, valid_key)
+	_build_top(number, icon, title_key)
 	_build_stub()
 	_badge = _ScissorsMark.new()
 	_badge.position = Vector2(CUT_FROM_X, STUB_Y - 12)
 	add_child(_badge)
+	_retext()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and _body:
+		_retext()
+
+
+## The body and valid lines are filled here rather than translated by the
+## labels, so their placeholders follow a language change.
+func _retext() -> void:
+	_body.text = tr(_body_key).format(_params)
+	_valid.text = tr(_valid_key).format(_params)
 
 
 ## Adds a button on the stub. The first is the big one; a second is
@@ -193,8 +215,7 @@ func mend(instant: bool = false) -> void:
 	_tear.tween_property(_badge, "modulate:a", 1.0, STUB_RETURN_TIME)
 
 
-func _build_top(number: String, icon: TicketIcon.Kind, title_key: String,
-		body_key: String, valid_key: String) -> void:
+func _build_top(number: String, icon: TicketIcon.Kind, title_key: String) -> void:
 	_top = _Piece.new(_parse(TOP_PATH, 0.0), _color, true)
 	_top.size = Vector2(SIZE.x, STUB_Y)
 	add_child(_top)
@@ -226,10 +247,10 @@ func _build_top(number: String, icon: TicketIcon.Kind, title_key: String,
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_constant_override("line_spacing", -12)
 	panel.add_child(title)
-	var body := PlayUi.label(body_key, 15, BODY_TEXT, 700, true, true)
-	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	body.add_theme_constant_override("line_spacing", -1)
-	panel.add_child(body)
+	_body = PlayUi.label("", 15, BODY_TEXT, 700, false, true)
+	_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_body.add_theme_constant_override("line_spacing", -1)
+	panel.add_child(_body)
 	var push := Control.new()
 	push.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	push.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -240,9 +261,10 @@ func _build_top(number: String, icon: TicketIcon.Kind, title_key: String,
 	valid_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	valid_row.add_theme_constant_override("separation", 6)
 	valid_row.add_child(_Star.new(_color))
-	var valid := _spaced_label(valid_key, 13, _color, 2)
-	valid.uppercase = true
-	valid_row.add_child(valid)
+	_valid = _spaced_label("", 13, _color, 2)
+	_valid.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	_valid.uppercase = true
+	valid_row.add_child(_valid)
 	valid_row.add_child(_Star.new(_color))
 	panel.add_child(valid_row)
 

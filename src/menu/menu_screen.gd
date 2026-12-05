@@ -340,10 +340,9 @@ func _on_card_press(ticket: MenuTicket, action: Callable) -> void:
 
 
 func _group_card() -> MenuTicket:
-	var range_text := tr("UI_MENU_TICKET_GROUP").format({"min": lobby_config.min_players, "max": lobby_config.max_players})
-	var body_text := tr("UI_MENU_GROUP_BODY").format({"max": lobby_config.max_players})
 	var ticket := MenuTicket.new(TICKET_GROUP, TICKET_GROUP_DARK, "000388", TicketIcon.Kind.GROUP,
-			"UI_MENU_GROUP", body_text, range_text)
+			"UI_MENU_GROUP", "UI_MENU_GROUP_BODY", "UI_MENU_TICKET_GROUP",
+			{"min": lobby_config.min_players, "max": lobby_config.max_players})
 	var create := ticket.add_button("UI_MENU_CREATE_ROOM")
 	create.pressed.connect(_on_card_press.bind(ticket, _open_lobby))
 	var join := ticket.add_button("UI_MENU_JOIN")

@@ -5,6 +5,8 @@
 ├── CLAUDE.md                    # Master configuration
 ├── project.yaml                 # Machine-readable project config — engine, modes, stage (source of truth)
 ├── .claude/                     # Agent definitions, skills, hooks, rules, docs
+│   ├── README.md, LICENSE, ...  # The template's own docs (kept out of the repo root)
+│   └── studio-tests/            # QA for the skills/agents themselves — /skill-test, /skill-improve
 ├── <code root>/                 # Game source code — THE PATH IS ENGINE-SPECIFIC, see below
 ├── assets/                      # Game assets (art, audio, vfx, shaders, data)
 ├── design/                      # Game design documents (gdd, narrative, levels, balance)
@@ -13,10 +15,9 @@
 ├── tests/                       # Game test suites (unit, integration, performance, playtest)
 ├── tools/                       # Build and pipeline tools (ci, build, asset-pipeline)
 ├── prototypes/                  # One-shot games, throwaway prototypes (outside the code root)
-├── production/                  # Production management (sprints, milestones, releases)
-│   ├── session-state/           # Ephemeral session state (active.md — gitignored)
-│   └── session-logs/            # Session audit trail (gitignored)
-└── studio-tests/                # QA for the skills/agents themselves — /skill-test, /skill-improve
+└── production/                  # Production management (sprints, milestones, releases)
+    ├── session-state/           # Ephemeral session state (active.md — gitignored)
+    └── session-logs/            # Session audit trail (gitignored)
 ```
 
 ## The code root is engine-specific

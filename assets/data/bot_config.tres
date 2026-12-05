@@ -15,7 +15,6 @@ colors = PackedColorArray(0.18039216, 0.65882355, 0.41960785, 1, 0.9411765, 0.43
 dark_colors = PackedColorArray(0.11764706, 0.47843137, 0.29803923, 1, 0.7607843, 0.31764707, 0.039215688, 1, 0.61960787, 0.13725491, 0.13725491, 1)
 pick_sounds = Array[AudioStream]([ExtResource("2_santai"), ExtResource("3_sedang"), ExtResource("4_gong")])
 pick_volume_db = -4.0
-vs_sound = ExtResource("4_gong")
 vs_volume_db = -4.0
 vs_seconds = 2.8
 rounds = 3

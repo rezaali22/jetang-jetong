@@ -33,7 +33,8 @@ const DEFAULT_PATH := "res://assets/data/bot_config.tres"
 ## says "siap!", the pro hits a gong.
 @export var pick_sounds: Array[AudioStream]
 @export var pick_volume_db: float = -4.0
-## The gong as the VS screen slams in.
+## Played as the VS screen slams in; empty keeps it silent, so the
+## "Pilih minigame" select sound is the only one.
 @export var vs_sound: AudioStream
 @export var vs_volume_db: float = -4.0
 ## How long the VS screen stays before the minigame picker (a tap skips).

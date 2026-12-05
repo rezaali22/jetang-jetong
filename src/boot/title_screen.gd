@@ -333,7 +333,7 @@ func _start_game() -> void:
 	if _blink:
 		_blink.kill()
 	settings.vibrate()
-	# The "kaget" sound plays, the logo jolts, the button pops and the
+	# The start sound plays, the logo jolts, the button pops and the
 	# music fades; hand over once the sound has finished.
 	var sfx_seconds := _play_sfx(config.title_start_sound, config.title_start_sound_volume_db)
 	var jolt := create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
