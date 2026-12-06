@@ -4,8 +4,9 @@
 
 [resource]
 script = ExtResource("1_round")
-countdown_from = 3
-count_step_seconds = 0.8
+count_style = 1
+countdown_from = 1
+count_step_seconds = 0.9
 play_seconds = 10.0
 go_seconds = 0.6
 lane_full_taps = 70

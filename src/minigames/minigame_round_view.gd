@@ -1,8 +1,10 @@
 ## The round screen a minigame opens to. Until each minigame is built it
 ## runs a stand-in ([TapRound]): an intro card (the minigame's tile, how to
-## play, who you face), a 3-2-1 countdown, ten seconds of tapping as fast
-## as you can (in Lawan Bot a lane race against the bot), then the result
-## with "Main lagi" and "Pilih minigame".
+## play, who you face), a countdown ("READY?" or 3-2-1, then "GO!"), ten
+## seconds of tapping as fast as you can (in Lawan Bot a lane race against
+## the bot), then the result with "Main lagi" and "Pilih minigame".
+## After the title intro and Get Ready the menu calls [method begin_now],
+## which skips the intro card.
 ##
 ## Back during the countdown or play pauses and asks before leaving.
 ## Lives inside the menu screen, over the minigame picker.
@@ -11,6 +13,7 @@
 ##   var r := MinigameRoundView.new(catalog, round_config, "balap_karung",
 ##           tr("UI_MENU_SOLO"), "Dimas", null, bots)
 ##   r.left.connect(r.queue_free)
+##   r.begin_now()      # straight to "READY?", no intro card
 ##   add_child(r)
 class_name MinigameRoundView
 extends Control
@@ -88,8 +91,14 @@ func _init(p_catalog: MinigameCatalog, p_config: MinigameRoundConfig, p_minigame
 
 
 func _ready() -> void:
-	if get_viewport().gui_get_focus_owner() != null:
+	if tap_round.phase == TapRound.Phase.READY and get_viewport().gui_get_focus_owner() != null:
 		_start.grab_focus()
+
+
+## Skips the intro card: the countdown starts now. Call before or after
+## adding the view.
+func begin_now() -> void:
+	_begin()
 
 
 ## The Back key: leave from the intro or the result; during the countdown
@@ -137,8 +146,12 @@ func _process(delta: float) -> void:
 		TapRound.Phase.COUNTDOWN:
 			var n := tap_round.countdown_number()
 			if n != _shown_count:
+				var first := _shown_count < 0
 				_shown_count = n
-				_flash_count(str(n))
+				if _config.count_style == MinigameRoundConfig.CountStyle.NUMBERS:
+					_flash_count(str(n))
+				elif first:
+					_flash_count(tr("UI_ROUND_READY"))
 		TapRound.Phase.PLAY:
 			if was == TapRound.Phase.COUNTDOWN:
 				_flash_count(tr("UI_ROUND_GO"))

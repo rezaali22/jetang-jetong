@@ -7,9 +7,13 @@
 ##
 ## Where each card goes:
 ##   Main Sendiri  -> "Pilih karakter" ([CharSelectView]) -> "Pilih minigame"
-##                    ([MinigameSelectView]) -> the round ([MinigameRoundView])
+##                    ([MinigameSelectView]) -> the round
 ##   Lawan Bot     -> pick the bot ([BotSetupView]) -> "Pilih karakter"
 ##                    -> the VS splash ([BotVsView]) -> "Pilih minigame" -> the round
+##   the round     -> the minigame's name slammed in ([MinigameTitleIntro])
+##                    -> "GET READY!" ([GetReadyView]) -> READY? GO!
+##                    ([MinigameRoundView]); Back from the first two returns
+##                    to the picker
 ## The character picked is kept only while the menu is open (it marks the
 ## next "Pilih karakter" and shows on the VS splash); it is not saved.
 ##   Buat room     -> a new room's lobby ([LobbyView])
@@ -29,9 +33,14 @@
 ##   --menu-view=tear             the front ticket's stub tears off (and
 ##       comes back), nothing opens (screenshots of the animation)
 ##   --menu-view=round|round-bot|round-play|round-result
-##       the round for the --menu-pick minigame: solo intro, bot intro,
-##       mid-race against the bot, the result against the bot
+##       the round for the --menu-pick minigame, past the title intro and
+##       Get Ready: solo "READY?", bot "READY?", mid-race against the bot,
+##       the result against the bot
 ##   --menu-pick=<minigame id>    marked on the picker (screenshots)
+##   --menu-view=intro-maze|intro-bomb|ready-1|ready-2|ready-3
+##       the title intro for the --menu-pick minigame in one look (it runs
+##       on into Get Ready and the round), or one Get Ready screen, held
+##   --menu-hold=<seconds>        the intro freezes this far in (screenshots)
 ##   --menu-view=account|account-guest|account-logout|account-delete
 ##       Kelola Akun; all but -guest first sign in a mock Google test
 ##       account (@dimas_jago) in the mock server file
@@ -81,6 +90,9 @@ var char_config: CharSelectConfig
 ## The stand-in round's numbers; loaded from
 ## [constant MinigameRoundConfig.DEFAULT_PATH] when unset.
 var round_config: MinigameRoundConfig
+## The title intro and Get Ready; loaded from
+## [constant MinigameIntroConfig.DEFAULT_PATH] when unset.
+var intro_config: MinigameIntroConfig
 ## Injectable for tests; randomised otherwise.
 var rng: RandomNumberGenerator
 
@@ -101,6 +113,10 @@ var _picker: MinigameSelectView
 var _picker_bot: BotMatchSetup
 var _picker_chip := ""
 var _round: MinigameRoundView
+## The minigame's name slammed in, then "GET READY!", before the round.
+var _title_intro: MinigameTitleIntro
+var _get_ready: GetReadyView
+var _music_fade: Tween
 var _bot_setup: BotSetupView
 ## The VS splash between "Lawan Bot" and the picker.
 var _vs: BotVsView
@@ -147,6 +163,8 @@ func _ready() -> void:
 		char_config = load(CharSelectConfig.DEFAULT_PATH)
 	if round_config == null:
 		round_config = load(MinigameRoundConfig.DEFAULT_PATH)
+	if intro_config == null:
+		intro_config = load(MinigameIntroConfig.DEFAULT_PATH)
 	_bot_choice = BotMatchSetup.from_config(bot_config)
 	if rng == null:
 		rng = RandomNumberGenerator.new()
@@ -154,6 +172,7 @@ func _ready() -> void:
 	var view := ""
 	var front_card := 0
 	var mock_rooms := false
+	var hold_at := -1.0
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--menu-view="):
 			view = arg.get_slice("=", 1)
@@ -163,6 +182,8 @@ func _ready() -> void:
 			rng.seed = int(arg.get_slice("=", 1))
 		elif arg == "--menu-rooms=mock":
 			mock_rooms = true
+		elif arg.begins_with("--menu-hold="):
+			hold_at = float(arg.get_slice("=", 1))
 		elif arg.begins_with("--menu-pick="):
 			_last_minigame = arg.get_slice("=", 1)
 		elif arg.begins_with("--menu-bot="):
@@ -196,13 +217,28 @@ func _ready() -> void:
 			_open_picker(BotSetupView.chip_text(_bot_choice), _bot_choice)
 		"round":
 			_open_picker(tr("UI_MENU_SOLO"))
-			_on_minigame_chosen(_dev_minigame())
+			_picker.visible = false
+			_open_round(_dev_minigame())
 		"round-bot", "round-play", "round-result":
 			_open_bot_setup()
 			_open_picker(BotSetupView.chip_text(_bot_choice), _bot_choice)
-			_on_minigame_chosen(_dev_minigame())
+			_picker.visible = false
+			_open_round(_dev_minigame())
 			if view != "round-bot":
 				_round.show_demo(view.get_slice("-", 1))
+		"intro-maze", "intro-bomb":
+			_open_picker(tr("UI_MENU_SOLO"))
+			_picker.visible = false
+			_fade_music(false)
+			_open_title_intro(_dev_minigame(), MinigameIntroConfig.Look.MAZE if view == "intro-maze" else MinigameIntroConfig.Look.BOMB)
+			_title_intro.hold_at = hold_at
+		"ready-1", "ready-2", "ready-3":
+			_open_picker(tr("UI_MENU_SOLO"))
+			_picker.visible = false
+			_fade_music(false)
+			var k := clampi(int(view.get_slice("-", 1)) - 1, 0, maxi(0, intro_config.get_ready_videos.size() - 1))
+			_open_get_ready(_dev_minigame(), intro_config.get_ready_videos[k] if not intro_config.get_ready_videos.is_empty() else null)
+			_get_ready.hold = true
 		"bots":
 			_open_bot_setup()
 		"bots-vs":
@@ -476,17 +512,69 @@ func _close_picker() -> void:
 		_uncover_home()
 
 
-## Opens the round for minigame [param id] over the picker. Until each
-## minigame is built, the round is the tap-race stand-in.
+## Starts minigame [param id] from the picker: its title intro, then Get
+## Ready, then the round. Until each minigame is built, the round is the
+## tap-race stand-in.
 func _on_minigame_chosen(id: String) -> void:
-	if _round or not _picker:
+	if _round or _title_intro or _get_ready or not _picker:
 		return
 	_last_minigame = id
 	settings.vibrate()
 	_picker.visible = false
+	_fade_music(false)
+	_open_title_intro(id, intro_config.pick_look(rng))
+
+
+## The title intro brings its own sound and cuts in hard, as in the artifact.
+func _open_title_intro(id: String, look: MinigameIntroConfig.Look) -> void:
+	_title_intro = MinigameTitleIntro.new(intro_config, tr(MinigameCatalog.name_key(id)), look)
+	_title_intro.finished.connect(func() -> void: _open_get_ready(id, intro_config.pick_get_ready(rng)))
+	_title_intro.back.connect(_leave_pre_round)
+	_on_top(_title_intro)
+
+
+func _open_get_ready(id: String, stream: VideoStream) -> void:
+	_get_ready = GetReadyView.new(intro_config, stream)
+	_get_ready.finished.connect(_open_round.bind(id))
+	_get_ready.back.connect(_leave_pre_round)
+	_on_top(_get_ready)
+	if _title_intro:
+		_title_intro.queue_free()
+		_title_intro = null
+
+
+## The round, straight to "READY?" (no intro card).
+func _open_round(id: String) -> void:
 	_round = MinigameRoundView.new(catalog, round_config, id, _picker_chip, _nickname(), _picker_bot, bot_config)
 	_round.left.connect(_close_round)
-	_show_page(_round)
+	_round.begin_now()
+	_on_top(_round)
+	if _get_ready:
+		_get_ready.queue_free()
+		_get_ready = null
+	_fade_music(true)
+
+
+## Back from the title intro or Get Ready: to the picker.
+func _leave_pre_round() -> void:
+	for page: Control in [_title_intro, _get_ready]:
+		if page:
+			_dismiss(page)
+	_title_intro = null
+	_get_ready = null
+	_fade_music(true)
+	_close_round()
+
+
+## The menu music steps aside for the intro's own sound ([param on] false)
+## and comes back for the round.
+func _fade_music(on: bool) -> void:
+	if not _music:
+		return
+	if _music_fade:
+		_music_fade.kill()
+	_music_fade = create_tween()
+	_music_fade.tween_property(_music, "volume_db", music_volume_db if on else LoadingScreen.SILENT_DB, 0.6 if on else 0.25)
 
 
 ## Back from the round to the picker, with the minigame just played marked.
@@ -853,6 +941,10 @@ func _go_back(from_system: bool) -> void:
 		_lobby.handle_back()
 	elif _round:
 		_round.handle_back()
+	elif _get_ready:
+		_get_ready.handle_back()
+	elif _title_intro:
+		_title_intro.handle_back()
 	elif _picker:
 		_picker.handle_back()
 	elif _char_select:

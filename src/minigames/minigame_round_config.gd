@@ -10,14 +10,20 @@ extends Resource
 
 const DEFAULT_PATH := "res://assets/data/minigame_round.tres"
 
+## What the countdown shows: numbers (3, 2, 1) or one "READY?".
+enum CountStyle { NUMBERS, READY }
+
 @export_group("Timing")
-## The countdown starts here: 3, 2, 1, then "Ayo!".
+## NUMBERS counts down from [member countdown_from]; READY shows "READY?"
+## for the whole countdown. Either way "GO!" follows.
+@export var count_style: CountStyle = CountStyle.NUMBERS
+## The countdown starts here: 3, 2, 1, then "GO!".
 @export_range(1, 5) var countdown_from: int = 3
-## Seconds each countdown number stays up.
+## Seconds each countdown step stays up.
 @export_range(0.3, 2.0) var count_step_seconds: float = 0.8
 ## How long the player taps.
 @export_range(3.0, 60.0) var play_seconds: float = 10.0
-## How long "Ayo!" stays over the start of play.
+## How long "GO!" stays over the start of play.
 @export_range(0.2, 2.0) var go_seconds: float = 0.6
 
 @export_group("Race")
