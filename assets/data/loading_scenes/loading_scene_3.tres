@@ -1,0 +1,186 @@
+[gd_resource type="Resource" script_class="LoadingScene" load_steps=36 format=3]
+
+[ext_resource type="Script" path="res://src/loading/loading_scene.gd" id="1"]
+[ext_resource type="Script" path="res://src/loading/loading_layer.gd" id="2"]
+[ext_resource type="Texture2D" path="res://assets/images/loading/scenes/scene3/scene3_01.svg" id="3"]
+[ext_resource type="Texture2D" path="res://assets/images/loading/scenes/scene3/scene3_02.svg" id="4"]
+[ext_resource type="Texture2D" path="res://assets/images/loading/scenes/scene3/scene3_03.svg" id="5"]
+[ext_resource type="Texture2D" path="res://assets/images/loading/scenes/scene3/scene3_04.svg" id="6"]
+[ext_resource type="Texture2D" path="res://assets/images/loading/scenes/scene3/scene3_05.svg" id="7"]
+[ext_resource type="Texture2D" path="res://assets/images/loading/scenes/scene3/scene3_06.svg" id="8"]
+[ext_resource type="Texture2D" path="res://assets/images/loading/scenes/scene3/scene3_07.svg" id="9"]
+[ext_resource type="Texture2D" path="res://assets/images/loading/scenes/scene3/scene3_08.svg" id="10"]
+[ext_resource type="Texture2D" path="res://assets/images/loading/scenes/scene3/scene3_09.svg" id="11"]
+[ext_resource type="Texture2D" path="res://assets/images/loading/scenes/scene3/scene3_10.svg" id="12"]
+[ext_resource type="Texture2D" path="res://assets/images/loading/scenes/scene3/scene3_11.svg" id="13"]
+[ext_resource type="Texture2D" path="res://assets/images/loading/scenes/scene3/scene3_12.svg" id="14"]
+
+[sub_resource type="Resource" id="L1"]
+script = ExtResource("2")
+kind = "slice"
+texture = ExtResource("3")
+rect = Rect2(-6, -6, 1292, 732)
+depth = 0
+
+[sub_resource type="Resource" id="L2"]
+script = ExtResource("2")
+kind = "slice"
+texture = ExtResource("4")
+rect = Rect2(974, 194, 272, 272)
+
+[sub_resource type="Resource" id="L3"]
+script = ExtResource("2")
+kind = "far"
+delay = 0
+pivot = Vector2(1110, 330)
+parent_transform = Transform2D(1, 0, 0, 1, 0, 0)
+opacity = 1
+children = Array[Resource]([SubResource("L2")])
+depth = 0.05
+
+[sub_resource type="Resource" id="L4"]
+script = ExtResource("2")
+kind = "slice"
+texture = ExtResource("5")
+rect = Rect2(64, 18, 880, 196)
+
+[sub_resource type="Resource" id="L5"]
+script = ExtResource("2")
+kind = "mid"
+delay = 0
+pivot = Vector2(504, 116)
+parent_transform = Transform2D(1, 0, 0, 1, 0, 0)
+opacity = 1
+children = Array[Resource]([SubResource("L4")])
+depth = 0.18
+
+[sub_resource type="Resource" id="L6"]
+script = ExtResource("2")
+kind = "slice"
+texture = ExtResource("6")
+rect = Rect2(-46, 338, 1392, 388)
+
+[sub_resource type="Resource" id="L7"]
+script = ExtResource("2")
+kind = "far"
+delay = 0
+pivot = Vector2(650, 532)
+parent_transform = Transform2D(1, 0, 0, 1, 0, 0)
+opacity = 1
+children = Array[Resource]([SubResource("L6")])
+depth = 0.25
+
+[sub_resource type="Resource" id="L8"]
+script = ExtResource("2")
+kind = "slice"
+texture = ExtResource("7")
+rect = Rect2(-46, 344, 1392, 382)
+
+[sub_resource type="Resource" id="L9"]
+script = ExtResource("2")
+kind = "mid"
+delay = 0
+pivot = Vector2(650, 535)
+parent_transform = Transform2D(1, 0, 0, 1, 0, 0)
+opacity = 1
+children = Array[Resource]([SubResource("L8")])
+depth = 0.4
+
+[sub_resource type="Resource" id="L10"]
+script = ExtResource("2")
+kind = "slice"
+texture = ExtResource("8")
+rect = Rect2(-6, 234, 1310, 492)
+depth = 0.7
+
+[sub_resource type="Resource" id="L11"]
+script = ExtResource("2")
+kind = "slice"
+texture = ExtResource("9")
+rect = Rect2(208, 296, 84, 264)
+
+[sub_resource type="Resource" id="L12"]
+script = ExtResource("2")
+kind = "swing"
+delay = 0
+pivot = Vector2(250, 300)
+parent_transform = Transform2D(0.8, 0, 0, 0.8, 60, 128.4)
+opacity = 1
+children = Array[Resource]([SubResource("L11")])
+depth = 0.7
+
+[sub_resource type="Resource" id="L13"]
+script = ExtResource("2")
+kind = "slice"
+texture = ExtResource("10")
+rect = Rect2(308, 296, 84, 264)
+
+[sub_resource type="Resource" id="L14"]
+script = ExtResource("2")
+kind = "swing"
+delay = -1.2
+pivot = Vector2(350, 300)
+parent_transform = Transform2D(0.8, 0, 0, 0.8, 60, 128.4)
+opacity = 1
+children = Array[Resource]([SubResource("L13")])
+depth = 0.7
+
+[sub_resource type="Resource" id="L15"]
+script = ExtResource("2")
+kind = "slice"
+texture = ExtResource("11")
+rect = Rect2(4, 594, 312, 120)
+depth = 0.85
+
+[sub_resource type="Resource" id="L16"]
+script = ExtResource("2")
+kind = "slice"
+texture = ExtResource("12")
+rect = Rect2(628, 208, 24, 24)
+
+[sub_resource type="Resource" id="L17"]
+script = ExtResource("2")
+kind = "bob"
+delay = 0
+pivot = Vector2(640, 220)
+parent_transform = Transform2D(1, 0, 0, 1, 0, 0)
+opacity = 1
+children = Array[Resource]([SubResource("L16")])
+depth = 0.5
+
+[sub_resource type="Resource" id="L18"]
+script = ExtResource("2")
+kind = "slice"
+texture = ExtResource("13")
+rect = Rect2(688, 238, 24, 24)
+
+[sub_resource type="Resource" id="L19"]
+script = ExtResource("2")
+kind = "bob"
+delay = 0.6
+pivot = Vector2(700, 250)
+parent_transform = Transform2D(1, 0, 0, 1, 0, 0)
+opacity = 1
+children = Array[Resource]([SubResource("L18")])
+depth = 0.5
+
+[sub_resource type="Resource" id="L20"]
+script = ExtResource("2")
+kind = "slice"
+texture = ExtResource("14")
+rect = Rect2(348, 228, 24, 24)
+
+[sub_resource type="Resource" id="L21"]
+script = ExtResource("2")
+kind = "bob"
+delay = 1.1
+pivot = Vector2(360, 240)
+parent_transform = Transform2D(1, 0, 0, 1, 0, 0)
+opacity = 1
+children = Array[Resource]([SubResource("L20")])
+depth = 0.5
+
+[resource]
+script = ExtResource("1")
+background = Color(0.235294, 0.0745098, 0.380392, 1)
+layers = Array[ExtResource("2")]([SubResource("L1"), SubResource("L3"), SubResource("L5"), SubResource("L7"), SubResource("L9"), SubResource("L10"), SubResource("L12"), SubResource("L14"), SubResource("L15"), SubResource("L17"), SubResource("L19"), SubResource("L21")])

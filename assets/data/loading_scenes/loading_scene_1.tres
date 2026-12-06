@@ -1,0 +1,190 @@
+[gd_resource type="Resource" script_class="LoadingScene" load_steps=34 format=3]
+
+[ext_resource type="Script" path="res://src/loading/loading_scene.gd" id="1"]
+[ext_resource type="Script" path="res://src/loading/loading_layer.gd" id="2"]
+[ext_resource type="Texture2D" path="res://assets/images/loading/scenes/scene1/scene1_01.svg" id="3"]
+[ext_resource type="Texture2D" path="res://assets/images/loading/scenes/scene1/scene1_02.svg" id="4"]
+[ext_resource type="Texture2D" path="res://assets/images/loading/scenes/scene1/scene1_03.svg" id="5"]
+[ext_resource type="Texture2D" path="res://assets/images/loading/scenes/scene1/scene1_04.svg" id="6"]
+[ext_resource type="Texture2D" path="res://assets/images/loading/scenes/scene1/scene1_05.svg" id="7"]
+[ext_resource type="Texture2D" path="res://assets/images/loading/scenes/scene1/scene1_06.svg" id="8"]
+[ext_resource type="Texture2D" path="res://assets/images/loading/scenes/scene1/scene1_07.svg" id="9"]
+[ext_resource type="Texture2D" path="res://assets/images/loading/scenes/scene1/scene1_08.svg" id="10"]
+[ext_resource type="Texture2D" path="res://assets/images/loading/scenes/scene1/scene1_09.svg" id="11"]
+[ext_resource type="Texture2D" path="res://assets/images/loading/scenes/scene1/scene1_10.svg" id="12"]
+
+[sub_resource type="Resource" id="L1"]
+script = ExtResource("2")
+kind = "slice"
+texture = ExtResource("3")
+rect = Rect2(-6, -6, 1292, 732)
+depth = 0
+
+[sub_resource type="Resource" id="L2"]
+script = ExtResource("2")
+kind = "twinkle"
+dot_positions = PackedVector2Array(1000, 158, 1255, 110, 865, 51, 1093, 182, 1221, 89, 0, 68, 776, 112, 926, 129, 260, 44, 247, 240, 514, 213, 826, 253, 757, 82, 123, 88, 848, 12, 962, 149, 540, 67, 155, 205, 897, 84, 769, 237, 1260, 112, 989, 187, 1039, 260, 957, 93, 727, 123, 481, 200, 752, 15, 240, 110, 877, 92, 867, 242, 1171, 97, 1030, 127, 25, 49, 356, 7, 38, 156, 276, 253, 335, 76, 35, 3, 531, 238, 999, 89, 163, 109, 906, 260, 1072, 177, 666, 176, 720, 205, 762, 21, 356, 68, 338, 138, 345, 218, 641, 84, 1119, 68, 51, 77, 1157, 76, 82, 188, 346, 135, 1162, 243, 663, 141, 1216, 169, 1048, 147, 712, 4)
+dot_radii = PackedFloat32Array(1.4, 2, 2, 2, 2, 1.4, 1, 1, 1.4, 1.4, 2, 1, 1, 2, 1.4, 1, 1, 2, 1.4, 2, 1.4, 1, 1.4, 1, 2, 2, 1, 2, 2, 2, 1, 1, 1.4, 1.4, 1.4, 1, 1, 1, 2, 1.4, 1.4, 1, 1.4, 1, 2, 1, 1, 1, 1, 2, 1, 1, 1, 1.4, 2, 1.4, 1, 2, 1.4, 1)
+dot_colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
+dot_delays = PackedFloat32Array(1.26, 1.92, 0.42, 0.37, 0.88, 1.52, 0.37, 0.77, 0.03, 1.16, 0.02, 0.15, 0.02, 1.13, 1.26, 0.36, 1.61, 0.27, 1.28, 0.06, 1.84, 0.55, 0.23, 0.35, 1.19, 1.18, 1.9, 1.89, 1.07, 1.4, 0.06, 1.56, 0.73, 1.88, 1.61, 1.38, 0.82, 1.76, 0.74, 0.78, 0.77, 1.22, 1.87, 1.58, 0.36, 1.33, 1.51, 1, 0.65, 0.02, 1.58, 1.49, 0.2, 0.93, 0.53, 0.8, 0.69, 1.09, 1.46, 1.48)
+dot_glow = PackedByteArray(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+depth = 0.04
+
+[sub_resource type="Resource" id="L3"]
+script = ExtResource("2")
+kind = "slice"
+texture = ExtResource("4")
+rect = Rect2(850, 90, 320, 320)
+
+[sub_resource type="Resource" id="L4"]
+script = ExtResource("2")
+kind = "slice"
+texture = ExtResource("5")
+rect = Rect2(848, 88, 324, 324)
+
+[sub_resource type="Resource" id="L5"]
+script = ExtResource("2")
+kind = "twinkle"
+dot_positions = PackedVector2Array(1160, 250, 1154.9, 288.8, 1139.9, 325, 1116.1, 356.1, 1085, 379.9, 1048.8, 394.9, 1010, 400, 971.2, 394.9, 935, 379.9, 903.9, 356.1, 880.1, 325, 865.1, 288.8, 860, 250, 865.1, 211.2, 880.1, 175, 903.9, 143.9, 935, 120.1, 971.2, 105.1, 1010, 100, 1048.8, 105.1, 1085, 120.1, 1116.1, 143.9, 1139.9, 175, 1154.9, 211.2)
+dot_radii = PackedFloat32Array(12.8, 12.8, 12.8, 12.8, 12.8, 12.8, 12.8, 12.8, 12.8, 12.8, 12.8, 12.8, 12.8, 12.8, 12.8, 12.8, 12.8, 12.8, 12.8, 12.8, 12.8, 12.8, 12.8, 12.8)
+dot_colors = PackedColorArray(1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1)
+dot_delays = PackedFloat32Array(0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2, 2.1, 2.2, 2.3)
+dot_glow = PackedByteArray(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
+
+[sub_resource type="Resource" id="L6"]
+script = ExtResource("2")
+kind = "spin"
+delay = 0
+pivot = Vector2(1010, 250)
+parent_transform = Transform2D(1, 0, 0, 1, 0, 0)
+opacity = 1
+children = Array[Resource]([SubResource("L4"), SubResource("L5")])
+
+[sub_resource type="Resource" id="L7"]
+script = ExtResource("2")
+kind = "slice"
+texture = ExtResource("6")
+rect = Rect2(910, 232, 200, 246)
+
+[sub_resource type="Resource" id="L8"]
+script = ExtResource("2")
+kind = "far"
+delay = 0
+pivot = Vector2(1010, 283)
+parent_transform = Transform2D(1, 0, 0, 1, 0, 0)
+opacity = 0.85
+children = Array[Resource]([SubResource("L3"), SubResource("L6"), SubResource("L7")])
+depth = 0.15
+
+[sub_resource type="Resource" id="L9"]
+script = ExtResource("2")
+kind = "slice"
+texture = ExtResource("7")
+rect = Rect2(-54, 354, 1348, 122)
+
+[sub_resource type="Resource" id="L10"]
+script = ExtResource("2")
+kind = "mid"
+delay = 0
+pivot = Vector2(620, 415)
+parent_transform = Transform2D(1, 0, 0, 1, 0, 0)
+opacity = 1
+children = Array[Resource]([SubResource("L9")])
+depth = 0.32
+
+[sub_resource type="Resource" id="L11"]
+script = ExtResource("2")
+kind = "slice"
+texture = ExtResource("8")
+rect = Rect2(-6, 296, 1292, 430)
+depth = 0.6
+
+[sub_resource type="Resource" id="L12"]
+script = ExtResource("2")
+kind = "twinkle"
+dot_positions = PackedVector2Array(160, 310, 320, 310, 880, 340, 1040, 340)
+dot_radii = PackedFloat32Array(22.4, 22.4, 22.4, 22.4)
+dot_colors = PackedColorArray(1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1)
+dot_delays = PackedFloat32Array(0.3, 0.9, 0.3, 0.9)
+dot_glow = PackedByteArray(1, 1, 1, 1)
+depth = 0.6
+
+[sub_resource type="Resource" id="L13"]
+script = ExtResource("2")
+kind = "slice"
+texture = ExtResource("9")
+rect = Rect2(456, 186, 128, 128)
+
+[sub_resource type="Resource" id="L14"]
+script = ExtResource("2")
+kind = "bob"
+delay = 0.4
+pivot = Vector2(520, 250)
+parent_transform = Transform2D(1, 0, 0, 1, 0, 0)
+opacity = 1
+children = Array[Resource]([SubResource("L13")])
+depth = 0.85
+
+[sub_resource type="Resource" id="L15"]
+script = ExtResource("2")
+kind = "slice"
+texture = ExtResource("10")
+rect = Rect2(576, 172, 128, 128)
+
+[sub_resource type="Resource" id="L16"]
+script = ExtResource("2")
+kind = "bob"
+delay = 0.6
+pivot = Vector2(640, 236)
+parent_transform = Transform2D(1, 0, 0, 1, 0, 0)
+opacity = 1
+children = Array[Resource]([SubResource("L15")])
+depth = 0.85
+
+[sub_resource type="Resource" id="L17"]
+script = ExtResource("2")
+kind = "slice"
+texture = ExtResource("11")
+rect = Rect2(696, 186, 128, 128)
+
+[sub_resource type="Resource" id="L18"]
+script = ExtResource("2")
+kind = "bob"
+delay = 0.8
+pivot = Vector2(760, 250)
+parent_transform = Transform2D(1, 0, 0, 1, 0, 0)
+opacity = 1
+children = Array[Resource]([SubResource("L17")])
+depth = 0.85
+
+[sub_resource type="Resource" id="L19"]
+script = ExtResource("2")
+kind = "slice"
+texture = ExtResource("12")
+rect = Rect2(-28, 132, 1336, 130)
+depth = 0.85
+
+[sub_resource type="Resource" id="L20"]
+script = ExtResource("2")
+kind = "twinkle"
+dot_positions = PackedVector2Array(6.4, 171.8, 32.8, 184.5, 59.2, 196, 85.6, 206.4, 112, 215.6, 138.4, 223.7, 164.8, 230.6, 191.2, 236.3, 217.6, 240.9, 244, 244.4, 270.4, 246.7, 296.8, 247.9, 323.2, 247.9, 349.6, 246.7, 376, 244.4, 402.4, 240.9, 428.8, 236.3, 455.2, 230.6, 481.6, 223.7, 508, 215.6, 534.4, 206.4, 560.8, 196, 587.2, 184.5, 613.6, 171.8, 666.4, 160.3, 692.8, 171.6, 719.2, 181.8, 745.6, 191, 772, 199.2, 798.4, 206.4, 824.8, 212.5, 851.2, 217.6, 877.6, 221.7, 904, 224.8, 930.4, 226.8, 956.8, 227.9, 983.2, 227.9, 1009.6, 226.8, 1036, 224.8, 1062.4, 221.7, 1088.8, 217.6, 1115.2, 212.5, 1141.6, 206.4, 1168, 199.2, 1194.4, 191, 1220.8, 181.8, 1247.2, 171.6, 1273.6, 160.3)
+dot_radii = PackedFloat32Array(19.2, 19.2, 19.2, 19.2, 19.2, 19.2, 19.2, 19.2, 19.2, 19.2, 19.2, 19.2, 19.2, 19.2, 19.2, 19.2, 19.2, 19.2, 19.2, 19.2, 19.2, 19.2, 19.2, 19.2, 19.2, 19.2, 19.2, 19.2, 19.2, 19.2, 19.2, 19.2, 19.2, 19.2, 19.2, 19.2, 19.2, 19.2, 19.2, 19.2, 19.2, 19.2, 19.2, 19.2, 19.2, 19.2, 19.2, 19.2)
+dot_colors = PackedColorArray(1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1, 1, 0.9137, 0.6588, 1)
+dot_delays = PackedFloat32Array(0, 0.13, 0.26, 0.39, 0.52, 0.65, 0.78, 0.91, 1.04, 1.17, 1.3, 1.43, 1.56, 1.69, 1.82, 1.95, 2.08, 2.21, 2.34, 2.47, 2.6, 2.73, 2.86, 2.99, 0, 0.13, 0.26, 0.39, 0.52, 0.65, 0.78, 0.91, 1.04, 1.17, 1.3, 1.43, 1.56, 1.69, 1.82, 1.95, 2.08, 2.21, 2.34, 2.47, 2.6, 2.73, 2.86, 2.99)
+dot_glow = PackedByteArray(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
+depth = 0.85
+
+[sub_resource type="Resource" id="L21"]
+script = ExtResource("2")
+kind = "bokeh"
+dot_positions = PackedVector2Array(515, 534, 968, 668, 129, 517, 1009, 712, 1007, 548, 1139, 608, 326, 303, 989, 325, 411, 596, 623, 415, 318, 523, 874, 401, 66, 390, 669, 429, 834, 394, 410, 625, 1070, 346, 154, 629, 690, 642, 727, 683, 859, 327, 402, 703, 936, 569, 190, 395, 48, 668, 472, 447)
+dot_radii = PackedFloat32Array(10.8, 14.4, 11, 12.9, 14.1, 20.9, 15, 21, 19.8, 21, 9.7, 18.7, 16.5, 20.4, 12.9, 10.6, 16.8, 9.5, 7.4, 17.3, 21.1, 16.5, 21.2, 15.2, 12.5, 19)
+dot_colors = PackedColorArray(1, 0.788235, 0.235294, 1, 1, 0.360784, 0.478431, 1, 1, 0.788235, 0.235294, 1, 1, 0.360784, 0.478431, 1, 1, 0.360784, 0.478431, 1, 1, 0.541176, 0.239216, 1, 1, 0.541176, 0.239216, 1, 1, 0.788235, 0.235294, 1, 1, 0.541176, 0.239216, 1, 1, 0.360784, 0.478431, 1, 1, 0.360784, 0.478431, 1, 1, 0.788235, 0.235294, 1, 1, 0.541176, 0.239216, 1, 1, 0.541176, 0.239216, 1, 1, 0.788235, 0.235294, 1, 1, 0.360784, 0.478431, 1, 1, 0.541176, 0.239216, 1, 1, 0.788235, 0.235294, 1, 1, 0.360784, 0.478431, 1, 1, 0.541176, 0.239216, 1, 1, 0.541176, 0.239216, 1, 1, 0.541176, 0.239216, 1, 1, 0.541176, 0.239216, 1, 1, 0.541176, 0.239216, 1, 1, 0.788235, 0.235294, 1, 1, 0.788235, 0.235294, 1)
+dot_delays = PackedFloat32Array(0.25, 3.74, 1.23, 0.16, 2.87, 3.8, 0.04, 0.38, 1.11, 1.5, 2.81, 1, 3.54, 0.6, 1.96, 0.59, 0.39, 3.7, 1.33, 1.06, 2.22, 2.13, 0.61, 2.5, 3.86, 2.4)
+dot_glow = PackedByteArray(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+depth = 1.2
+
+[resource]
+script = ExtResource("1")
+background = Color(0.235294, 0.0745098, 0.380392, 1)
+layers = Array[ExtResource("2")]([SubResource("L1"), SubResource("L2"), SubResource("L8"), SubResource("L10"), SubResource("L11"), SubResource("L12"), SubResource("L14"), SubResource("L16"), SubResource("L18"), SubResource("L19"), SubResource("L20"), SubResource("L21")])

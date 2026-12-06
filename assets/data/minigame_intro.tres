@@ -1,0 +1,48 @@
+[gd_resource type="Resource" script_class="MinigameIntroConfig" format=3]
+
+[ext_resource type="Script" path="res://src/minigames/intro/minigame_intro_config.gd" id="1_cfg"]
+[ext_resource type="Texture2D" path="res://assets/images/intro/maze.png" id="2_maze"]
+[ext_resource type="AudioStream" path="res://assets/audio/intro/deng_lambat_1.mp3" id="3_deng_lambat_1"]
+[ext_resource type="AudioStream" path="res://assets/audio/intro/deng_lambat_2.mp3" id="4_deng_lambat_2"]
+[ext_resource type="AudioStream" path="res://assets/audio/intro/deng_lambat_3.mp3" id="5_deng_lambat_3"]
+[ext_resource type="AudioStream" path="res://assets/audio/intro/deng_lambat_4.mp3" id="6_deng_lambat_4"]
+[ext_resource type="AudioStream" path="res://assets/audio/intro/deng_lambat_1_akhir.mp3" id="7_deng_lambat_1_akhir"]
+[ext_resource type="AudioStream" path="res://assets/audio/intro/deng_lambat_2_akhir.mp3" id="8_deng_lambat_2_akhir"]
+[ext_resource type="AudioStream" path="res://assets/audio/intro/deng_lambat_3_akhir.mp3" id="9_deng_lambat_3_akhir"]
+[ext_resource type="AudioStream" path="res://assets/audio/intro/deng_lambat_4_akhir.mp3" id="10_deng_lambat_4_akhir"]
+[ext_resource type="AudioStream" path="res://assets/audio/intro/deng_naik_1.mp3" id="11_deng_naik_1"]
+[ext_resource type="AudioStream" path="res://assets/audio/intro/deng_naik_2.mp3" id="12_deng_naik_2"]
+[ext_resource type="AudioStream" path="res://assets/audio/intro/deng_naik_3.mp3" id="13_deng_naik_3"]
+[ext_resource type="AudioStream" path="res://assets/audio/intro/deng_naik_4.mp3" id="14_deng_naik_4"]
+[ext_resource type="AudioStream" path="res://assets/audio/intro/deng_naik_1_akhir.mp3" id="15_deng_naik_1_akhir"]
+[ext_resource type="AudioStream" path="res://assets/audio/intro/deng_naik_2_akhir.mp3" id="16_deng_naik_2_akhir"]
+[ext_resource type="AudioStream" path="res://assets/audio/intro/deng_naik_3_akhir.mp3" id="17_deng_naik_3_akhir"]
+[ext_resource type="AudioStream" path="res://assets/audio/intro/deng_naik_4_akhir.mp3" id="18_deng_naik_4_akhir"]
+[ext_resource type="AudioStream" path="res://assets/audio/intro/ledakan.mp3" id="19_ledakan"]
+[ext_resource type="AudioStream" path="res://assets/audio/intro/get_ready.mp3" id="20_get_ready"]
+[ext_resource type="VideoStream" path="res://assets/video/get_ready_1.ogv" id="21_get_ready_1"]
+[ext_resource type="VideoStream" path="res://assets/video/get_ready_2.ogv" id="22_get_ready_2"]
+[ext_resource type="VideoStream" path="res://assets/video/get_ready_3.ogv" id="23_get_ready_3"]
+
+[resource]
+script = ExtResource("1_cfg")
+look = 0
+maze_backdrop = ExtResource("2_maze")
+maze_first_word = 0.45
+maze_word_step = 0.45
+maze_tail = 1.6
+maze_hits = Array[AudioStream]([ExtResource("3_deng_lambat_1"), ExtResource("4_deng_lambat_2"), ExtResource("5_deng_lambat_3"), ExtResource("6_deng_lambat_4")])
+maze_last_hits = Array[AudioStream]([ExtResource("7_deng_lambat_1_akhir"), ExtResource("8_deng_lambat_2_akhir"), ExtResource("9_deng_lambat_3_akhir"), ExtResource("10_deng_lambat_4_akhir")])
+bomb_first_word = 0.18
+bomb_word_step = 0.12
+bomb_boom_gap = 0.12
+bomb_tail = 2.4
+bomb_hits = Array[AudioStream]([ExtResource("11_deng_naik_1"), ExtResource("12_deng_naik_2"), ExtResource("13_deng_naik_3"), ExtResource("14_deng_naik_4")])
+bomb_last_hits = Array[AudioStream]([ExtResource("15_deng_naik_1_akhir"), ExtResource("16_deng_naik_2_akhir"), ExtResource("17_deng_naik_3_akhir"), ExtResource("18_deng_naik_4_akhir")])
+boom_sound = ExtResource("19_ledakan")
+boom_volume_db = 0.8
+hit_volume_db = -0.4
+get_ready_videos = Array[VideoStream]([ExtResource("21_get_ready_1"), ExtResource("22_get_ready_2"), ExtResource("23_get_ready_3")])
+get_ready_sound = ExtResource("20_get_ready")
+get_ready_volume_db = 0.0
+get_ready_seconds = 3.6
