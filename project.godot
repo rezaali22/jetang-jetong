@@ -31,7 +31,6 @@ KeyboardPan="*res://src/core/keyboard_avoider.gd"
 [debug]
 
 file_logging/enable_file_logging=true
-settings/stdout/print_fps.android=true
 
 [display]
 
