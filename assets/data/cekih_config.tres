@@ -1,0 +1,46 @@
+[gd_resource type="Resource" script_class="CekihConfig" format=3]
+
+[ext_resource type="Script" path="res://src/minigames/cekih/cekih_config.gd" id="1_cfg"]
+[ext_resource type="Texture2D" path="res://assets/images/minigames/cekih_bg_magnolia.jpg" id="2_bg"]
+[ext_resource type="Texture2D" path="res://assets/images/minigames/cekih_bg_magnolia_pixel.png" id="3_bg_pixel"]
+[ext_resource type="AudioStream" path="res://assets/audio/ingame/robot_tetotot_loop.wav" id="4_music"]
+[ext_resource type="AudioStream" path="res://assets/audio/ingame/sfx_cekih_benar_v3.mp3" id="5_right"]
+[ext_resource type="AudioStream" path="res://assets/audio/ingame/sfx_cekih_salah_tetot.mp3" id="6_wrong"]
+
+[resource]
+script = ExtResource("1_cfg")
+round_seconds = 30.0
+countdown_from = 3
+count_step_seconds = 1.0
+max_players = 8
+points_correct = 10
+points_wrong = -5
+score_min = 0
+correct_reveal_seconds = 0.3
+deal_anim_seconds = 0.15
+wrong_mark_seconds = 0.4
+chord_window_ms = 40
+low_time_seconds = 5.0
+result_hold_seconds = 5.0
+tick_ms = 250
+claim_window_ms = 80
+min_reaction_ms = 100
+max_lag_ms = 300
+bot_count = 1
+bot_reaction_ms = PackedFloat32Array(1200, 800, 500)
+bot_mistake_chance = PackedFloat32Array(0.15, 0.08, 0.03)
+bot_reaction_spread = 0.2
+bot_min_reaction_ms = 250
+card_tilt_degrees = 6.0
+card_jitter_px = 12.0
+hint_first_question_only = true
+play_backdrop = ExtResource("2_bg")
+result_backdrop = ExtResource("3_bg_pixel")
+result_backdrop_brightness = 0.55
+result_backdrop_saturation = 0.6
+music = ExtResource("4_music")
+music_volume_db = -4.0
+correct_sound = ExtResource("5_right")
+wrong_sound = ExtResource("6_wrong")
+sfx_volume_db = 0.0
+music_duck_db = -3.1

@@ -4,6 +4,8 @@
 
 [resource]
 script = ExtResource("1_cat")
-ids = PackedStringArray("balap_bakiak", "panjat_pinang", "tarik_tambang", "makan_kerupuk", "balap_karung", "egrang", "gobak_sodor", "bawa_kelereng", "petak_umpet", "rebutan_kursi", "lempar_sandal", "ojek_ngebut", "kucing_kabur", "sambal_pedas", "gotong_royong")
-colors = PackedColorArray(0.9412, 0.4353, 0.0549, 1, 0.1804, 0.7686, 0.7137, 1, 0.902, 0.2235, 0.2745, 1, 1, 0.7176, 0.01176, 1, 0.2275, 0.5255, 1, 1, 0.6157, 0.3059, 0.8667, 1, 0.1647, 0.6157, 0.3608, 1, 1, 0.4353, 0.5569, 1, 0.5529, 0.3529, 0.1686, 1, 0, 0.651, 0.651, 1, 0.8392, 0.1569, 0.1569, 1, 0.3686, 0.3765, 0.8078, 1, 0.9569, 0.6353, 0.3804, 1, 0.7569, 0.07059, 0.1216, 1, 0.2627, 0.6667, 0.5451, 1)
+ids = PackedStringArray("balap_bakiak", "panjat_pinang", "tarik_tambang", "makan_kerupuk", "balap_karung", "egrang", "gobak_sodor", "bawa_kelereng", "petak_umpet", "rebutan_kursi", "lempar_sandal", "ojek_ngebut", "kucing_kabur", "cekih", "sambal_pedas", "gotong_royong")
+colors = PackedColorArray(0.9412, 0.4353, 0.0549, 1, 0.1804, 0.7686, 0.7137, 1, 0.902, 0.2235, 0.2745, 1, 1, 0.7176, 0.01176, 1, 0.2275, 0.5255, 1, 1, 0.6157, 0.3059, 0.8667, 1, 0.1647, 0.6157, 0.3608, 1, 1, 0.4353, 0.5569, 1, 0.5529, 0.3529, 0.1686, 1, 0, 0.651, 0.651, 1, 0.8392, 0.1569, 0.1569, 1, 0.3686, 0.3765, 0.8078, 1, 0.9569, 0.6353, 0.3804, 1, 0.08627, 0.03137, 0.2275, 1, 0.7569, 0.07059, 0.1216, 1, 0.2627, 0.6667, 0.5451, 1)
 new_ids = PackedStringArray("ojek_ngebut")
+art_ids = PackedStringArray("cekih")
+art_paths = PackedStringArray("res://assets/images/minigames/cekih_card.png")

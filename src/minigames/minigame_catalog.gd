@@ -21,21 +21,84 @@ enum Shape { CIRCLE, SQUARE, TRIANGLE, PENTAGON }
 @export var colors: PackedColorArray = PackedColorArray()
 ## Ids that get the "Baru!" tag.
 @export var new_ids: PackedStringArray = PackedStringArray()
+## Ids drawn as an art card (picture + logo) instead of icon + name.
+@export var art_ids: PackedStringArray = PackedStringArray()
+## The baked card per [member art_ids] entry, same order; the card when not
+## picked sits beside it, ending in [constant DIM_SUFFIX]. Both are made by
+## tools/asset-pipeline/minigame_cards/bake_minigame_cards.gd.
+@export var art_paths: PackedStringArray = PackedStringArray()
+
+const DIM_SUFFIX := "_dim.png"
+
+var _art_cache: Dictionary = {}
 
 
+## How many minigames there are.
 func count() -> int:
 	return ids.size()
 
 
+## The tile colour of the minigame at [param index].
 func color_of(index: int) -> Color:
 	return colors[index] if index < colors.size() else PlayUi.PURPLE
 
 
-## The tile icon for the minigame at [param index].
+## The tile icon for the minigame at [param index]. Art cards have no icon
+## and are skipped, so the other tiles keep the prototype's repeating order.
 func shape_of(index: int) -> Shape:
-	return (index % 4) as Shape
+	var plain := 0
+	for i in mini(index, ids.size()):
+		if not art_ids.has(ids[i]):
+			plain += 1
+	return (plain % 4) as Shape
 
 
+## The baked art card of the minigame at [param index], or null when the
+## minigame is an ordinary icon tile. Loaded once, then cached.
+func art_of(index: int) -> Texture2D:
+	return _art_texture(index, false)
+
+
+## [method art_of] as the card looks when not picked (darkened, greyed).
+func art_dim_of(index: int) -> Texture2D:
+	return _art_texture(index, true)
+
+
+## Starts loading every art card on a background thread, so the first
+## [method art_of] does not decode them on the main thread. Safe to call
+## more than once.
+func preload_art() -> void:
+	for path in _art_files():
+		if not _art_cache.has(path) and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			ResourceLoader.load_threaded_request(path)
+
+
+func _art_files() -> PackedStringArray:
+	var out := PackedStringArray()
+	for path in art_paths:
+		out.append(path)
+		out.append(path.get_basename() + DIM_SUFFIX)
+	return out
+
+
+func _art_texture(index: int, dim: bool) -> Texture2D:
+	if index < 0 or index >= ids.size():
+		return null
+	var at := art_ids.find(ids[index])
+	if at < 0 or at >= art_paths.size():
+		return null
+	var path := art_paths[at].get_basename() + DIM_SUFFIX if dim else art_paths[at]
+	if not _art_cache.has(path):
+		var status := ResourceLoader.load_threaded_get_status(path)
+		if status == ResourceLoader.THREAD_LOAD_LOADED or status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			# Picks up the preload (waiting for it if it is still running).
+			_art_cache[path] = ResourceLoader.load_threaded_get(path) as Texture2D
+		else:
+			_art_cache[path] = load(path) as Texture2D
+	return _art_cache[path]
+
+
+## Whether [param id] gets the "Baru!" tag.
 func is_new(id: String) -> bool:
 	return new_ids.has(id)
 

@@ -19,9 +19,12 @@ var _chip: PanelContainer
 
 ## [param title_key] is a translation key; [param chip_text] is shown as
 ## given ("" hides the pill); [param title_size] is the title's text size.
-func _init(title_key: String, chip_text: String = "", title_size: int = TITLE_SIZE) -> void:
+## [param back_side] is the back button's side; [param title_outline] and
+## [param title_drop] are the title's white outline and shadow drop in px.
+func _init(title_key: String, chip_text: String = "", title_size: int = TITLE_SIZE,
+		back_side: int = PlayUi.TAP, title_outline: int = 12, title_drop: int = 6) -> void:
 	add_theme_constant_override("separation", 16)
-	var back := PlayUi.icon_button(PlayIcon.Kind.BACK, "UI_BACK")
+	var back := PlayUi.icon_button(PlayIcon.Kind.BACK, "UI_BACK", back_side)
 	back.pressed.connect(func() -> void: back_pressed.emit())
 	UiSfxPlayer.mark(back, UiSfxPlayer.Kind.CLICK)
 	add_child(back)
@@ -29,11 +32,11 @@ func _init(title_key: String, chip_text: String = "", title_size: int = TITLE_SI
 	title.uppercase = true
 	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	title.add_theme_color_override("font_outline_color", PlayUi.WHITE)
-	title.add_theme_constant_override("outline_size", 12)
+	title.add_theme_constant_override("outline_size", title_outline)
 	title.add_theme_color_override("font_shadow_color", PlayUi.PURPLE_DEEP)
 	title.add_theme_constant_override("shadow_offset_x", 0)
-	title.add_theme_constant_override("shadow_offset_y", 6)
-	title.add_theme_constant_override("shadow_outline_size", 12)
+	title.add_theme_constant_override("shadow_offset_y", title_drop)
+	title.add_theme_constant_override("shadow_outline_size", title_outline)
 	add_child(title)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL

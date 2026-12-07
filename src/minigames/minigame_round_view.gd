@@ -185,7 +185,7 @@ func _build_intro() -> VBoxContainer:
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_theme_constant_override("separation", 18)
 	var i := _catalog.ids.find(minigame_id)
-	var tile := MinigameSelectView.Tile.new(minigame_id, _catalog.color_of(maxi(i, 0)), _catalog.shape_of(maxi(i, 0)), false)
+	var tile := MinigameSelectView.Tile.new(minigame_id, _catalog.color_of(maxi(i, 0)), _catalog.shape_of(maxi(i, 0)), _catalog.art_of(maxi(i, 0)))
 	tile.custom_minimum_size = Vector2(560, 116)
 	tile.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	tile.focus_mode = Control.FOCUS_NONE

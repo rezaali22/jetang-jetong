@@ -1,0 +1,11 @@
+Reviewed-Content-Hash: src/menu/menu_screen.gd d6efd0f0df350a7d893effe0b30df9eb6343d139
+Reviewed-Content-Hash: src/minigames/cekih/cekih_view.gd c0a4f7074f59e1c4893aa5e81e8ca32a6558d91e
+Reviewed-Content-Hash: src/minigames/cekih/ui/cekih_backdrop.gd bde74026a5b7472d12948e5bde6fbdb86d85e265
+Reviewed-Content-Hash: src/minigames/cekih/ui/cekih_bomb_timer.gd 21f570219a8478255eb7789e284bd421d1edf4bb
+Reviewed-Content-Hash: src/minigames/cekih/ui/cekih_card_view.gd 42d395c95ef638ec8ece3c943c2bfbfbad5fc0c5
+Reviewed-Content-Hash: src/minigames/cekih/ui/cekih_controller.gd 85e7623cc7d87233eb8613573b691ee7b960869e
+Reviewed-Content-Hash: src/minigames/cekih/ui/cekih_look.gd bbec686a122386dc2efe630c7729cce882acde76
+Reviewed-Content-Hash: src/minigames/cekih/ui/cekih_result_view.gd 5c6e793cb68fea9ca4052f36052103e98ae2910d
+Reviewed-Content-Hash: src/minigames/cekih/ui/cekih_score_board.gd 7921b01b419d28282d8bd8e06a46e8011bb2bdf1
+Reviewed-Content-Hash: assets/data/cekih_config.tres 0511d1b235238725a9a40bbf1fe8f4463c41f033
+Reviewed-Content-Hash: assets/data/menu_strings.csv 0de446c7d152742f341624fc4d24d0cb02908711

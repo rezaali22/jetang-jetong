@@ -36,6 +36,9 @@
 ##       the round for the --menu-pick minigame, past the title intro and
 ##       Get Ready: solo "READY?", bot "READY?", mid-race against the bot,
 ##       the result against the bot
+##   --menu-view=cekih|cekih-play|cekih-right|cekih-wrong|cekih-result
+##       CEKIH with P1-P4 and two bots, playing itself: the 3-2-1, then held
+##       mid-round, on a right answer, on a wrong one, or on the results
 ##   --menu-pick=<minigame id>    marked on the picker (screenshots)
 ##   --menu-view=intro-maze|intro-bomb|ready-1|ready-2|ready-3
 ##       the title intro for the --menu-pick minigame in one look (it runs
@@ -93,6 +96,9 @@ var round_config: MinigameRoundConfig
 ## The title intro and Get Ready; loaded from
 ## [constant MinigameIntroConfig.DEFAULT_PATH] when unset.
 var intro_config: MinigameIntroConfig
+## CEKIH's numbers, sounds and pictures; loaded from
+## [constant CekihConfig.DEFAULT_PATH] when unset.
+var cekih_config: CekihConfig
 ## Injectable for tests; randomised otherwise.
 var rng: RandomNumberGenerator
 
@@ -113,6 +119,8 @@ var _picker: MinigameSelectView
 var _picker_bot: BotMatchSetup
 var _picker_chip := ""
 var _round: MinigameRoundView
+## CEKIH, the first real minigame, in place of the stand-in round.
+var _cekih: CekihView
 ## The minigame's name slammed in, then "GET READY!", before the round.
 var _title_intro: MinigameTitleIntro
 var _get_ready: GetReadyView
@@ -157,6 +165,8 @@ func _ready() -> void:
 		lobby_config = load(DEFAULT_LOBBY_CONFIG)
 	if catalog == null:
 		catalog = load(MinigameCatalog.DEFAULT_PATH)
+	# Off the main thread now, so opening "Pilih minigame" does not stall.
+	catalog.preload_art()
 	if bot_config == null:
 		bot_config = load(BotConfig.DEFAULT_PATH)
 	if char_config == null:
@@ -165,6 +175,8 @@ func _ready() -> void:
 		round_config = load(MinigameRoundConfig.DEFAULT_PATH)
 	if intro_config == null:
 		intro_config = load(MinigameIntroConfig.DEFAULT_PATH)
+	if cekih_config == null:
+		cekih_config = load(CekihConfig.DEFAULT_PATH)
 	_bot_choice = BotMatchSetup.from_config(bot_config)
 	if rng == null:
 		rng = RandomNumberGenerator.new()
@@ -224,8 +236,15 @@ func _ready() -> void:
 			_open_picker(BotSetupView.chip_text(_bot_choice), _bot_choice)
 			_picker.visible = false
 			_open_round(_dev_minigame())
-			if view != "round-bot":
+			if view != "round-bot" and _round:
 				_round.show_demo(view.get_slice("-", 1))
+		"cekih", "cekih-play", "cekih-right", "cekih-wrong", "cekih-result":
+			_open_picker(tr("UI_MENU_SOLO"))
+			_picker.visible = false
+			_last_minigame = CekihView.MINIGAME_ID
+			_open_cekih(CekihServer.with_field(cekih_config, 4, 2, 1, rng))
+			if view != "cekih":
+				_cekih.show_demo.call_deferred(view.get_slice("-", 1), rng.randi())
 		"intro-maze", "intro-bomb":
 			_open_picker(tr("UI_MENU_SOLO"))
 			_picker.visible = false
@@ -514,9 +533,9 @@ func _close_picker() -> void:
 
 ## Starts minigame [param id] from the picker: its title intro, then Get
 ## Ready, then the round. Until each minigame is built, the round is the
-## tap-race stand-in.
+## tap-race stand-in (CEKIH is built: [CekihView]).
 func _on_minigame_chosen(id: String) -> void:
-	if _round or _title_intro or _get_ready or not _picker:
+	if _round or _cekih or _title_intro or _get_ready or not _picker:
 		return
 	_last_minigame = id
 	settings.vibrate()
@@ -545,6 +564,9 @@ func _open_get_ready(id: String, stream: VideoStream) -> void:
 
 ## The round, straight to "READY?" (no intro card).
 func _open_round(id: String) -> void:
+	if id == CekihView.MINIGAME_ID:
+		_open_cekih(CekihServer.for_match(cekih_config, bot_config, _picker_bot, rng))
+		return
 	_round = MinigameRoundView.new(catalog, round_config, id, _picker_chip, _nickname(), _picker_bot, bot_config)
 	_round.left.connect(_close_round)
 	_round.begin_now()
@@ -553,6 +575,19 @@ func _open_round(id: String) -> void:
 		_get_ready.queue_free()
 		_get_ready = null
 	_fade_music(true)
+
+
+## CEKIH, straight to its 3-2-1. It brings its own music, so the menu's
+## stays down until it closes.
+func _open_cekih(server: CekihServer) -> void:
+	_cekih = CekihView.new(cekih_config, server)
+	_cekih.left.connect(_close_round)
+	_on_top(_cekih)
+	_cekih.begin()
+	if _get_ready:
+		_get_ready.queue_free()
+		_get_ready = null
+	_fade_music(false)
 
 
 ## Back from the title intro or Get Ready: to the picker.
@@ -582,6 +617,10 @@ func _close_round() -> void:
 	if _round:
 		_dismiss(_round)
 		_round = null
+	if _cekih:
+		_dismiss(_cekih)
+		_cekih = null
+		_fade_music(true)
 	if _picker:
 		_picker.visible = true
 		_picker.select(catalog.ids.find(_last_minigame))
@@ -941,6 +980,8 @@ func _go_back(from_system: bool) -> void:
 		_lobby.handle_back()
 	elif _round:
 		_round.handle_back()
+	elif _cekih:
+		_cekih.handle_back()
 	elif _get_ready:
 		_get_ready.handle_back()
 	elif _title_intro:

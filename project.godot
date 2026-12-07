@@ -18,6 +18,10 @@ boot_splash/bg_color=Color(0.95686275, 0.94509804, 0.91764706, 1)
 boot_splash/show_image=false
 config/icon="res://assets/images/logo/app_icon.png"
 
+[audio]
+
+driver/mix_rate=48000
+
 [autoload]
 
 UiSfx="*res://src/core/ui_sfx.gd"
@@ -27,6 +31,7 @@ KeyboardPan="*res://src/core/keyboard_avoider.gd"
 [debug]
 
 file_logging/enable_file_logging=true
+settings/stdout/print_fps.android=true
 
 [display]
 

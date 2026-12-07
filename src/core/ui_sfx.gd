@@ -1,6 +1,9 @@
 ## Button sounds for the whole game, run as the [code]UiSfx[/code]
-## autoload. Every [BaseButton] that enters the tree gets a sound on
-## [signal BaseButton.pressed], so screens need no sound code:
+## autoload. Every [BaseButton] that enters the tree gets a sound, so
+## screens need no sound code. It plays as the finger lands
+## ([signal BaseButton.button_down], with the press-in animation), not when
+## it lifts; inside a [ScrollContainer] it waits for
+## [signal BaseButton.pressed], so dragging the list does not click.
 ##   - a big choice plays the "select" sound (mark it with [method mark]);
 ##   - any other button plays a short click;
 ##   - a button marked [constant Kind.NONE] stays silent (it plays its own).
@@ -96,11 +99,28 @@ func play(kind: Kind) -> void:
 
 func _on_node_added(node: Node) -> void:
 	if node is BaseButton and not node.pressed.is_connected(_on_pressed):
+		node.button_down.connect(_on_button_down.bind(node))
 		node.pressed.connect(_on_pressed.bind(node))
 
 
+func _on_button_down(button: BaseButton) -> void:
+	if not _in_scroll(button):
+		play(kind_of(button))
+
+
 func _on_pressed(button: BaseButton) -> void:
-	play(kind_of(button))
+	if _in_scroll(button):
+		play(kind_of(button))
+
+
+## Whether [param node] sits in a list the finger can drag.
+static func _in_scroll(node: Node) -> bool:
+	var at := node.get_parent()
+	while at:
+		if at is ScrollContainer:
+			return true
+		at = at.get_parent()
+	return false
 
 
 func _exit_tree() -> void:
