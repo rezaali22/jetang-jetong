@@ -66,6 +66,8 @@ func _init(p_settings: GameSettings, p_store: AccountStore) -> void:
 	store = p_store
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	# Settings (and Kelola Akun, opened over it) is the one place buttons click.
+	UiSfxPlayer.click_zone(self)
 	_save_timer = Timer.new()
 	_save_timer.one_shot = true
 	_save_timer.wait_time = SAVE_DELAY

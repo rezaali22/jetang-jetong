@@ -4,8 +4,8 @@
 ## ([member MinigameIntroConfig.get_ready_videos], made by
 ## tools/asset-pipeline/capture_get_ready.mjs) played with the Get Ready
 ## jingle; after [member MinigameIntroConfig.get_ready_seconds] it emits
-## [signal finished] and the round starts. Taps do nothing (no skipping
-## into a round by accident); Back leaves.
+## [signal finished] and the round starts. Taps do nothing (it always
+## plays to the end, so nobody skips into a round by accident); Back leaves.
 ##
 ## Example:
 ##   var ready := GetReadyView.new(cfg, cfg.pick_get_ready(rng))

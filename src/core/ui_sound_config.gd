@@ -9,7 +9,8 @@ extends Resource
 ## Big choices ("Lanjut", "Ayo main!", "Mulai", "Buat room").
 @export var select_sound: AudioStream
 @export var select_volume_db: float = -4.0
-## Every other button; one is picked at random per tap.
+## Plain buttons in Settings (the only click zone); one is picked at random
+## per tap. Elsewhere plain buttons are silent.
 @export var click_sounds: Array[AudioStream] = []
 @export var click_volume_db: float = -2.0
 ## Each click is played at a random pitch in [1 - jitter, 1 + jitter], so

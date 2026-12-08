@@ -1,16 +1,19 @@
-## The minigame's name, slammed onto the screen word by word between
-## "Pilih minigame" and Get Ready, Bishi Bashi style, from the "Intro Judul
-## Minigame" artifact. Two looks ([enum MinigameIntroConfig.Look]):
-##   MAZE  the purple maze with the logo tiles, pixel words (Silkscreen)
+## The minigame's short description (from the database), slammed onto the
+## screen word by word under its name, between "Pilih minigame" and Get
+## Ready, Bishi Bashi style, from the "Intro Judul Minigame" artifact.
+## Without a description the name itself is slammed in, as before. Two looks ([enum MinigameIntroConfig.Look]):
+##   MAZE  the purple maze with the logo tiles, chunky words (Lilita One)
 ##         stamping in with a white flash and a rising "deng" each, the last
 ##         word flickering yellow, white and cyan
 ##   BOMB  spinning sun rays, arcade words (Bungee) blasting in, then a pixel
 ##         explosion with a white flash and a big shake
 ## Both play under scanlines, hold the full title a moment, then emit
-## [signal finished]. A tap skips straight to the end; Back leaves.
+## [signal finished]. Taps do nothing (it always plays to the end); Back
+## leaves.
 ##
 ## Example:
-##   var intro := MinigameTitleIntro.new(cfg, tr("MG_PANJAT_PINANG"), MinigameIntroConfig.Look.MAZE)
+##   var intro := MinigameTitleIntro.new(cfg, tr("MG_CEKIH"), MinigameIntroConfig.Look.MAZE,
+##           "Kartu terbesar menang")
 ##   intro.finished.connect(open_get_ready)
 ##   intro.back.connect(close_intro)
 ##   add_child(intro)
@@ -25,10 +28,17 @@ signal back
 const MAZE_BG := Color("2a1650")
 const BOMB_BG := Color("120826")
 const DEEP := Color("3c1361")
-const SILKSCREEN_PATH := "res://assets/fonts/Silkscreen-Bold.ttf"
+## Lilita One, not a pixel font: Silkscreen's M read as H and its W as a
+## blob, and Pixelify Sans was still not clear enough.
+const MAZE_FONT_PATH := "res://assets/fonts/LilitaOne-Regular.ttf"
 const BUNGEE_PATH := "res://assets/fonts/Bungee-Regular.ttf"
 ## Where the words stack, centred (the artifact's .words box).
 const WORDS_RECT := Rect2(40, 70, 1200, 560)
+## With the name above them, the words stack lower.
+const WORDS_UNDER_NAME := Rect2(40, 150, 1200, 520)
+## The name above a description: centred in this strip, at this size.
+const NAME_RECT := Rect2(40, 34, 1200, 90)
+const NAME_SIZE := 54
 ## The maze words' extruded shadow, front to back.
 const MAZE_SHADOWS: Array[Vector2] = [Vector2(4, 4), Vector2(8, 8), Vector2(12, 12), Vector2(16, 16), Vector2(20, 20)]
 const MAZE_SHADOW_COLORS: Array[Color] = [Color("f06f0e"), Color("f06f0e"), Color("c2510a"), Color("3c1361"), Color("3c1361")]
@@ -78,7 +88,10 @@ var _calm := false
 
 ## [param title] is the minigame's name as shown (already translated).
 ## [param p_look] is MAZE or BOMB (pick with [method MinigameIntroConfig.pick_look]).
-func _init(p_config: MinigameIntroConfig, title: String, p_look: MinigameIntroConfig.Look) -> void:
+## [param description] is the short description to slam in under the name;
+## empty slams the name in instead.
+func _init(p_config: MinigameIntroConfig, title: String, p_look: MinigameIntroConfig.Look,
+		description: String = "") -> void:
 	config = p_config
 	look = MinigameIntroConfig.Look.BOMB if p_look == MinigameIntroConfig.Look.BOMB else MinigameIntroConfig.Look.MAZE
 	_maze = look == MinigameIntroConfig.Look.MAZE
@@ -101,13 +114,17 @@ func _init(p_config: MinigameIntroConfig, title: String, p_look: MinigameIntroCo
 	_shaker.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stage.add_child(_shaker)
 
-	var words := MinigameIntroConfig.title_words(title, _maze)
+	var has_desc := not description.strip_edges().is_empty()
+	var words := MinigameIntroConfig.title_words(description if has_desc else title, _maze)
 	_count = words.size()
 	if _maze:
 		_build_maze()
 	else:
 		_build_bomb()
-	_build_words(words)
+	if has_desc:
+		accessibility_description = description
+		_build_name(title)
+	_build_words(words, WORDS_UNDER_NAME if has_desc else WORDS_RECT)
 	# The flash and the CRT cover the whole screen and hold still, so neither
 	# a shake nor a wider phone shows an edge.
 	_flash = ColorRect.new()
@@ -147,11 +164,10 @@ func handle_back() -> bool:
 
 
 func _gui_input(event: InputEvent) -> void:
-	var tapped: bool = event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT
-	tapped = tapped or (event is InputEventScreenTouch and event.pressed)
-	if tapped or event.is_action_pressed("ui_accept"):
+	# Taps do nothing: the intro always plays to the end. Swallowed so they do
+	# not reach the picker underneath.
+	if event is InputEventMouseButton or event is InputEventScreenTouch:
 		accept_event()
-		_finish()
 
 
 func _process(delta: float) -> void:
@@ -238,29 +254,54 @@ func _build_bomb() -> void:
 	_shaker.add_child(_blast)
 
 
-func _build_words(words: PackedStringArray) -> void:
-	var font_size := MinigameIntroConfig.word_size(words, 0.98 if _maze else 0.8)
-	var font: Font
-	if _maze:
-		# Silkscreen at letter-spacing -0.02em.
-		var v := FontVariation.new()
-		v.base_font = _font(SILKSCREEN_PATH)
-		v.spacing_glyph = int(round(-0.02 * font_size))
-		font = v
-	else:
-		font = _font(BUNGEE_PATH)
+## The minigame's name, small, above the description: in the look's font,
+## white with a thick dark edge, on from the start.
+func _build_name(title: String) -> void:
+	var l := Label.new()
+	l.text = title.to_upper()
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.position = NAME_RECT.position
+	l.size = NAME_RECT.size
+	l.add_theme_font_override("font", _font(MAZE_FONT_PATH if _maze else BUNGEE_PATH))
+	l.add_theme_font_size_override("font_size", NAME_SIZE)
+	l.add_theme_color_override("font_color", MAZE_LAST_COLORS[0] if _maze else Color.WHITE)
+	l.add_theme_color_override("font_outline_color", DEEP if _maze else BOMB_BG)
+	l.add_theme_constant_override("outline_size", 14)
+	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.45))
+	l.add_theme_constant_override("shadow_offset_x", 0)
+	l.add_theme_constant_override("shadow_offset_y", 6)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_shaker.add_child(l)
+
+
+func _build_words(words: PackedStringArray, rect: Rect2) -> void:
+	var font: Font = _font(MAZE_FONT_PATH if _maze else BUNGEE_PATH)
+	# Lilita One's letters differ a lot in width (W almost twice E), so the
+	# maze measures its widest word instead of guessing per letter.
+	var font_size := MinigameIntroConfig.word_size(words, _char_width(font, words) if _maze else 0.8)
 	var line := font_size * (1.02 if _maze else 1.05)
-	var top := WORDS_RECT.position.y + (WORDS_RECT.size.y - line * words.size()) * 0.5
+	var top := rect.position.y + (rect.size.y - line * words.size()) * 0.5
 	for i in words.size():
 		var w := _Word.new(words[i], font, font_size, _maze, i == words.size() - 1, not _maze and i % 2 == 1, _calm)
-		w.position = Vector2(WORDS_RECT.position.x, top + i * line)
-		w.size = Vector2(WORDS_RECT.size.x, line)
+		w.position = Vector2(rect.position.x, top + i * line)
+		w.size = Vector2(rect.size.x, line)
 		_shaker.add_child(w)
 		_words.append(w)
 
 
 static func _font(path: String) -> Font:
 	return load(path)
+
+
+## The widest per-letter width among [param words] in [param font], per
+## pixel of size, as [method MinigameIntroConfig.word_size] wants it.
+static func _char_width(font: Font, words: PackedStringArray) -> float:
+	var widest := 0.5
+	for w in words:
+		if not w.is_empty():
+			widest = maxf(widest, font.get_string_size(w, HORIZONTAL_ALIGNMENT_LEFT, -1, 100).x / (100.0 * w.length()))
+	return widest
 
 
 # --- Moments -------------------------------------------------------------------

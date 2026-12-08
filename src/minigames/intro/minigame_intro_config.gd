@@ -1,8 +1,11 @@
 ## The two screens between "Pilih minigame" and the round, from the
 ## "Intro Judul Minigame" artifact and the clickable prototype: the
-## minigame's name slammed in word by word ([MinigameTitleIntro], a maze
-## look or a bomb look), then "GET READY!" ([GetReadyView], one of a few
-## pre-rendered videos). Values live in res://assets/data/minigame_intro.tres.
+## minigame's short description slammed in word by word under its name
+## (or the name alone when there is no description) ([MinigameTitleIntro],
+## a maze look or a bomb look), then "GET READY!" ([GetReadyView], one of a
+## few pre-rendered videos). Neither can be skipped. Values live in
+## res://assets/data/minigame_intro.tres; descriptions in the database
+## ([MinigameIntroTexts]).
 ##
 ## Example:
 ##   var cfg: MinigameIntroConfig = load(MinigameIntroConfig.DEFAULT_PATH)
@@ -104,20 +107,29 @@ func end_time(maze: bool, count: int) -> float:
 
 
 ## The words of [param title] for the intro: upper case, one per word, the
-## last one shouting ("!!" for the maze look, "!" for the bomb look).
+## last one shouting ("!!" for the maze look, "!" for the bomb look) in
+## place of any "!", "." or "?" it ended with.
 static func title_words(title: String, maze: bool) -> PackedStringArray:
 	var words := PackedStringArray()
 	for w in title.strip_edges().to_upper().split(" ", false):
 		words.append(w)
-	if words.is_empty():
-		words.append("?")
-	words[words.size() - 1] += "!!" if maze else "!"
+	var last := words[words.size() - 1].rstrip("!.?") if not words.is_empty() else ""
+	if last.is_empty():
+		if words.size() > 0:
+			words.remove_at(words.size() - 1)
+		if words.is_empty():
+			words.append("?")
+			last = "?"
+		else:
+			last = words[words.size() - 1].rstrip("!.?")
+	words[words.size() - 1] = last + ("!!" if maze else "!")
 	return words
+
 
 
 ## The font size for [param words], as in the artifact: as big as fits
 ## 1120 px across and 500 px down, at most 210. [param char_width] is a
-## character's width per pixel of size (0.98 maze, 0.8 bomb).
+## character's width per pixel of size (measured from the words for the maze, 0.8 bomb).
 static func word_size(words: PackedStringArray, char_width: float) -> int:
 	var longest := 1
 	for w in words:

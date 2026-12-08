@@ -5,14 +5,17 @@
 ## it lifts; inside a [ScrollContainer] it waits for
 ## [signal BaseButton.pressed], so dragging the list does not click.
 ##   - a big choice plays the "select" sound (mark it with [method mark]);
-##   - any other button plays a short click;
-##   - a button marked [constant Kind.NONE] stays silent (it plays its own).
+##   - an unmarked button inside a click zone (Settings: see
+##     [method click_zone]) plays the short "pok" click;
+##   - any other unmarked button, or one marked [constant Kind.NONE], stays
+##     silent (the lobby and the menus make no click).
 ## Disabled buttons emit nothing, so they make no sound. Sounds go to the
 ## SFX bus, so the Settings slider and the title's mute apply.
 ##
 ## Example:
 ##   var go := PlayUi.button("UI_CONTINUE")
 ##   UiSfxPlayer.mark(go, UiSfxPlayer.Kind.SELECT)
+##   UiSfxPlayer.click_zone(settings_panel)   # its plain buttons click
 class_name UiSfxPlayer
 extends Node
 
@@ -22,6 +25,8 @@ enum Kind { CLICK, SELECT, NONE, TURN_RIGHT, TURN_LEFT }
 
 const DEFAULT_CONFIG := "res://assets/data/ui_sound_config.tres"
 const META := &"ui_sfx"
+## Nodes whose unmarked buttons click.
+const CLICK_ZONE := &"ui_sfx_click_zone"
 
 ## Injected config; the default file is loaded when none is set.
 var config: UiSoundConfig
@@ -36,9 +41,22 @@ static func mark(button: BaseButton, kind: Kind) -> void:
 	button.set_meta(META, kind)
 
 
-## The sound [param button] makes (CLICK unless marked).
+## Unmarked buttons inside [param node] (at any depth) play the click.
+static func click_zone(node: Node) -> void:
+	node.add_to_group(CLICK_ZONE)
+
+
+## The sound [param button] makes: its mark; unmarked, CLICK inside a click
+## zone and NONE elsewhere.
 static func kind_of(button: BaseButton) -> Kind:
-	return button.get_meta(META, Kind.CLICK) as Kind
+	if button.has_meta(META):
+		return button.get_meta(META) as Kind
+	var at: Node = button
+	while at:
+		if at.is_in_group(CLICK_ZONE):
+			return Kind.CLICK
+		at = at.get_parent()
+	return Kind.NONE
 
 
 func _ready() -> void:

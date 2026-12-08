@@ -14,6 +14,10 @@ const DEFAULT_PATH := "res://assets/data/cekih_config.tres"
 @export_group("Round")
 ## ROUND_DURATION: how long one round lasts.
 @export_range(5.0, 120.0) var round_seconds: float = 30.0
+## CARD_LIMIT: at most this many cards are won in a round; the round ends
+## once the last is won (after its circle), or when the time is up, first
+## of the two. 0: no limit. Each player's meter is their wins / this.
+@export_range(0, 200) var card_limit: int = 25
 ## COUNTDOWN (usulan): 3-2-1 before the timer runs, one number per step.
 @export_range(1, 5) var countdown_from: int = 3
 @export_range(0.3, 2.0) var count_step_seconds: float = 1.0
@@ -30,9 +34,13 @@ const DEFAULT_PATH := "res://assets/data/cekih_config.tres"
 
 @export_group("Timing")
 ## CORRECT_REVEAL (usulan): the circle shows this long before new cards.
-@export_range(0.05, 2.0) var correct_reveal_seconds: float = 0.3
+@export_range(0.05, 2.0) var correct_reveal_seconds: float = 0.15
 ## DEAL_ANIM (usulan): new cards slide in this fast.
 @export_range(0.0, 1.0) var deal_anim_seconds: float = 0.15
+## Changing cards turn over to their back and over again to the new face,
+## in this long all told. Presses are taken once the new face shows (3/4 in).
+## 0 swaps them at once.
+@export_range(0.0, 1.0) var flip_anim_seconds: float = 0.2
 ## WRONG_MARK (usulan): how long the cross stays on a card.
 @export_range(0.05, 2.0) var wrong_mark_seconds: float = 0.4
 ## CHORD_WINDOW (usulan): two buttons down within this many ms count as

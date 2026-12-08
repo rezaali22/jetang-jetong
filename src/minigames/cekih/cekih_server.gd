@@ -268,6 +268,14 @@ func _begin_play() -> void:
 	_deal()
 
 
+## Cards won so far this round, by anyone.
+func cards_won() -> int:
+	var n := 0
+	for p in participants:
+		n += p.correct
+	return n
+
+
 func _next_event() -> float:
 	var t := minf(_end_at, minf(_claim_until, minf(_reveal_until, _next_tick)))
 	for at in _bot_at:
@@ -283,6 +291,9 @@ func _run_due() -> void:
 		_resolve_claims()
 	if now_ms >= _reveal_until:
 		_reveal_until = INF
+		if config.card_limit > 0 and cards_won() >= config.card_limit:
+			_finish()
+			return
 		_deal()
 	for i in _bot_at.size():
 		if _bot_at[i] <= now_ms:

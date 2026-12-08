@@ -10,6 +10,7 @@
 ##   var card := CekihCardView.new()
 ##   card.show_card(CekihRules.Card.new(14, CekihRules.Suit.SPADES))
 ##   card.mark_right("P1", CekihLook.SLOT_COLORS[0])
+##   card.flip_to(next_card, 0.28, func(): print("new face up"))
 class_name CekihCardView
 extends Control
 
@@ -26,6 +27,13 @@ const CROSS := Color("ff2e3a")
 const RING_GLOW := Color(1.0, 0.839, 0.0, 0.8)
 ## The middle of the big suit, where the circle and the cross sit.
 const MIDDLE := Vector2(90, 126)
+
+## The back: a purple panel inside the paper edge, a lattice of small
+## diamonds, and a gold medallion with a pink diamond in the middle.
+const BACK_INSET := 12.0
+const BACK_BG := Color("4a2fa0")
+const BACK_LATTICE := Color("6a4fd0")
+const BACK_STEP := 22.0
 
 ## Ranks up to this show pips; J, Q, K a portrait; the ace one big suit.
 const PIP_MAX := 10
@@ -82,11 +90,17 @@ const _CLUB_STEM := [[44, 55], ["Q", 46, 82, 32, 96], ["L", 68, 96], ["Q", 54, 8
 
 static var _shapes: Dictionary = {}
 
+## The card in play (what the answer is read from). While a flip runs this
+## is already the new card; [member _face] is what is drawn.
 var card: CekihRules.Card
+## True while the back is up, half-way through a flip.
+var face_down: bool = false
 var state: State = State.NORMAL
 var dimmed: bool = false
 ## Who the circle or the cross is for: Array of [label, colour].
 var _tags: Array = []
+## The card drawn on the face side.
+var _face: CekihRules.Card
 
 
 func _init() -> void:
@@ -99,10 +113,45 @@ func _init() -> void:
 ## Shows [param c] as a fresh card: no marks, not dimmed.
 func show_card(c: CekihRules.Card) -> void:
 	card = c
+	_face = c
+	face_down = false
+	scale.x = 1.0
 	state = State.NORMAL
 	dimmed = false
 	_tags.clear()
 	queue_redraw()
+
+
+## Turns the card over to its back, and over again to [param c], in
+## [param seconds] all told (four quarter turns, squashing [member scale]:x).
+## [member card] is [param c] at once; marks are cleared at once.
+## [param on_face] runs when the new face starts to show. Returns the tween
+## (kill or finish it to stop the flip; finishing still runs [param on_face]).
+func flip_to(c: CekihRules.Card, seconds: float, on_face: Callable = Callable()) -> Tween:
+	var old := _face
+	show_card(c)
+	_face = old
+	var q := seconds * 0.25
+	var t := create_tween()
+	t.tween_property(self, "scale:x", 0.0, q).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	t.tween_callback(_set_face_down.bind(true))
+	t.tween_property(self, "scale:x", 1.0, q).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	t.tween_property(self, "scale:x", 0.0, q).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	t.tween_callback(_reveal.bind(c, on_face))
+	t.tween_property(self, "scale:x", 1.0, q).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	return t
+
+
+func _set_face_down(on: bool) -> void:
+	face_down = on
+	queue_redraw()
+
+
+func _reveal(c: CekihRules.Card, on_face: Callable) -> void:
+	_face = c
+	_set_face_down(false)
+	if on_face.is_valid():
+		on_face.call()
 
 
 ## The circle, with the winner's tag under it.
@@ -148,18 +197,21 @@ func _draw() -> void:
 	top.corner_radius_top_left = int(RADIUS - BORDER)
 	top.corner_radius_top_right = int(RADIUS - BORDER)
 	draw_style_box(top, Rect2(BORDER, BORDER, FACE.x - BORDER * 2, 8))
-	if card == null:
+	if face_down:
+		_draw_back()
 		return
-	var ink := RED_INK if card.is_red() else BLACK_INK
+	if _face == null:
+		return
+	var ink := RED_INK if _face.is_red() else BLACK_INK
 	if dimmed:
 		# The design's opacity 0.5 + grayscale(0.8), over the paper.
 		var grey := Color(ink.get_luminance(), ink.get_luminance(), ink.get_luminance())
 		ink = PAPER.lerp(ink.lerp(grey, 0.8), 0.5)
 	_draw_corner(Vector2(BORDER + 10, BORDER + 10), ink, false)
 	_draw_corner(Vector2(FACE.x - BORDER - 10, FACE.y - BORDER - 10), ink, true)
-	if card.rank <= PIP_MAX:
+	if _face.rank <= PIP_MAX:
 		_draw_pips(ink)
-	elif card.rank < CekihRules.RANK_MAX:
+	elif _face.rank < CekihRules.RANK_MAX:
 		_draw_face(ink)
 	else:
 		_draw_ace(ink)
@@ -172,11 +224,36 @@ func _draw() -> void:
 			_draw_tags(BORDER + 106)
 
 
+## The back: purple panel, diamond lattice, gold medallion.
+func _draw_back() -> void:
+	var panel := Rect2(Vector2(BACK_INSET, BACK_INSET), FACE - Vector2(BACK_INSET, BACK_INSET) * 2.0)
+	draw_style_box(CekihLook.box(BACK_BG, RADIUS - 6.0, 3), panel)
+	var inner := panel.grow(-8.0)
+	var h := BACK_STEP * 0.5
+	var y := inner.position.y + h
+	var row := 0
+	while y + h <= inner.end.y + 0.1:
+		var x := inner.position.x + h + (h if row % 2 == 1 else 0.0)
+		while x + h <= inner.end.x + 0.1:
+			var d := h * 0.55
+			draw_colored_polygon(PackedVector2Array([Vector2(x, y - d), Vector2(x + d, y),
+					Vector2(x, y + d), Vector2(x - d, y)]), BACK_LATTICE)
+			x += BACK_STEP
+		y += h
+		row += 1
+	var medal := Rect2(MIDDLE - Vector2(38, 38), Vector2(76, 76))
+	CekihLook.fill_ellipse(self, medal, GOLD)
+	CekihLook.ellipse_ring(self, medal, CekihLook.INK, 4.0)
+	CekihLook.ellipse_ring(self, medal.grow(-8.0), CekihLook.WHITE, 3.0)
+	draw_suit(self, CekihRules.Suit.DIAMONDS, Rect2(MIDDLE - Vector2(22, 22), Vector2(44, 44)),
+			FEATHER, CekihLook.INK, 6.0)
+
+
 ## The rank over a small suit, from [param anchor]: the top-left corner, or
 ## (upside down) the bottom-right one.
 func _draw_corner(anchor: Vector2, ink: Color, flipped: bool) -> void:
 	var font := CekihLook.bungee()
-	var text := CekihRules.rank_text(card.rank)
+	var text := CekihRules.rank_text(_face.rank)
 	var tw := CekihLook.text_width(font, text, 34)
 	var col_w := maxf(tw, 26.0)
 	var col_h := 34.0 + 4.0 + 26.0
@@ -185,7 +262,7 @@ func _draw_corner(anchor: Vector2, ink: Color, flipped: bool) -> void:
 		draw_set_transform(anchor - Vector2(col_w, col_h) * 0.5, PI)
 		origin = -Vector2(col_w, col_h) * 0.5
 	CekihLook.outlined_text(self, font, origin + Vector2((col_w - tw) * 0.5, 0), text, 34, ink, 0)
-	draw_suit(self, card.suit, Rect2(origin + Vector2((col_w - 26) * 0.5, 38), Vector2(26, 26)), ink)
+	draw_suit(self, _face.suit, Rect2(origin + Vector2((col_w - 26) * 0.5, 38), Vector2(26, 26)), ink)
 	if flipped:
 		draw_set_transform(Vector2.ZERO)
 
@@ -203,7 +280,7 @@ func _tone(c: Color) -> Color:
 func _draw_ace(ink: Color) -> void:
 	var big := Rect2(BORDER + 43, BORDER + 79, 84, 84)
 	var outline := _tone(CekihLook.INK)
-	draw_suit(self, card.suit, big, ink, outline if card.suit != CekihRules.Suit.CLUBS else Color(0, 0, 0, 0), 3.0)
+	draw_suit(self, _face.suit, big, ink, outline if _face.suit != CekihRules.Suit.CLUBS else Color(0, 0, 0, 0), 3.0)
 	draw_set_transform(big.position + Vector2(36, 34) * 0.84, deg_to_rad(-30))
 	CekihLook.fill_ellipse(self, Rect2(-9 * 0.84, -5 * 0.84, 18 * 0.84, 10 * 0.84), Color(1, 1, 1, 0.55 * (0.5 if dimmed else 1.0)))
 	draw_set_transform(Vector2.ZERO)
@@ -211,10 +288,10 @@ func _draw_ace(ink: Color) -> void:
 
 ## 2..10: as many suits as the rank, laid out like a real deck.
 func _draw_pips(ink: Color) -> void:
-	for spot: Array in PIP_SPOTS.get(card.rank, []):
+	for spot: Array in PIP_SPOTS.get(_face.rank, []):
 		var c := Vector2(PIP_X[int(spot[0]) + 1], lerpf(PIP_TOP, PIP_BOTTOM, spot[1]))
 		draw_set_transform(c, PI if spot[1] > 0.5 else 0.0)
-		draw_suit(self, card.suit, Rect2(-PIP * 0.5, -PIP * 0.5, PIP, PIP), ink)
+		draw_suit(self, _face.suit, Rect2(-PIP * 0.5, -PIP * 0.5, PIP, PIP), ink)
 	draw_set_transform(Vector2.ZERO)
 
 
@@ -222,21 +299,21 @@ func _draw_pips(ink: Color) -> void:
 func _draw_face(ink: Color) -> void:
 	var line := _tone(CekihLook.INK)
 	draw_style_box(CekihLook.box(_tone(PANEL_BG), 8, 3, line), PANEL)
-	var robe := _tone(RED_INK if card.is_red() else ROBE_BLACK)
+	var robe := _tone(RED_INK if _face.is_red() else ROBE_BLACK)
 	draw_set_transform(PANEL.position)
 	_draw_figure(robe, line)
 	draw_set_transform(PANEL.end, PI)
 	_draw_figure(robe, line)
 	draw_set_transform(Vector2.ZERO)
 	draw_line(PANEL.position + Vector2(3, 111), PANEL.position + Vector2(PANEL.size.x - 3, 97), line, 3.0, true)
-	draw_suit(self, card.suit, Rect2(PANEL.position + Vector2(8, 8), Vector2(14, 14)), ink)
-	draw_suit(self, card.suit, Rect2(PANEL.end - Vector2(22, 22), Vector2(14, 14)), ink)
+	draw_suit(self, _face.suit, Rect2(PANEL.position + Vector2(8, 8), Vector2(14, 14)), ink)
+	draw_suit(self, _face.suit, Rect2(PANEL.end - Vector2(22, 22), Vector2(14, 14)), ink)
 
 
 ## One end of a court card, head up, in the panel's own px (88 wide; its
 ## bottom edge is the slanted split from (2, 111) to (86, 97)).
 func _draw_figure(robe: Color, line: Color) -> void:
-	var rank := card.rank
+	var rank := _face.rank
 	if rank == 12:
 		# The queen's long hair, behind her shoulders.
 		CekihLook.fill_ellipse(self, Rect2(25, 27, 38, 46), _tone(HAIR))
@@ -244,7 +321,7 @@ func _draw_figure(robe: Color, line: Color) -> void:
 	_shape([Vector2(2, 111), Vector2(2, 86), Vector2(14, 74), Vector2(30, 67), Vector2(58, 67),
 			Vector2(74, 74), Vector2(86, 86), Vector2(86, 97)], robe, line)
 	_shape([Vector2(32, 67), Vector2(44, 82), Vector2(56, 67)], _tone(GOLD), line)
-	draw_suit(self, card.suit, Rect2(37, 85, 14, 14), _tone(Color.WHITE))
+	draw_suit(self, _face.suit, Rect2(37, 85, 14, 14), _tone(Color.WHITE))
 	draw_rect(Rect2(39, 54, 10, 14), _tone(SKIN))
 	var head := Rect2(30, 30, 28, 28)
 	CekihLook.fill_ellipse(self, head, _tone(SKIN))

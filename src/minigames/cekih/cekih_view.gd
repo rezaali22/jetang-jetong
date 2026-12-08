@@ -344,14 +344,28 @@ func _on_question(question_id: int, cards: Array, _dealt_at_ms: float) -> void:
 	_questions_seen += 1
 	_hint.visible = _questions_seen == 1 or not config.hint_first_question_only
 	_marks.dim(-1)
+	var flipping := false
 	for lane in CekihRules.LANES:
 		_wrong_until[lane] = 0.0
 		var card := _cards[lane]
-		card.show_card(cards[lane])
-		card.visible = true
+		_stop_card_tween(lane)
+		var had_face := card.visible and card.card != null
 		_tilts[lane] = _rng.randf_range(-config.card_tilt_degrees, config.card_tilt_degrees)
 		var rest_y := CARDS_TOP + _rng.randf_range(-config.card_jitter_px * 0.5, config.card_jitter_px)
-		_stop_card_tween(lane)
+		if had_face and not _still and config.flip_anim_seconds > 0.0 and card.is_inside_tree():
+			# Turn over to the back and again to the new face, in place.
+			var reveal := Callable()
+			if lane == CekihRules.LANES - 1:
+				reveal = _on_faces_up.bind(question_id)
+			var t := card.flip_to(cards[lane], config.flip_anim_seconds, reveal)
+			t.parallel().tween_property(card, "rotation", deg_to_rad(_tilts[lane]), config.flip_anim_seconds * 0.25)
+			t.parallel().tween_property(card, "position:y", rest_y, config.flip_anim_seconds * 0.25)
+			card.modulate.a = 1.0
+			_card_tweens[lane] = t
+			flipping = true
+			continue
+		card.show_card(cards[lane])
+		card.visible = true
 		card.rotation = deg_to_rad(_tilts[lane])
 		if _still or config.deal_anim_seconds <= 0.0 or not card.is_inside_tree():
 			card.position.y = rest_y
@@ -363,6 +377,21 @@ func _on_question(question_id: int, cards: Array, _dealt_at_ms: float) -> void:
 			t.tween_property(card, "position:y", rest_y, config.deal_anim_seconds)
 			t.tween_property(card, "modulate:a", 1.0, config.deal_anim_seconds * 0.6)
 			_card_tweens[lane] = t
+	if flipping:
+		# No presses on the backs: reaction time counts from the new faces.
+		_filter.lock()
+	else:
+		_filter.cards_shown(_clock_ms)
+
+
+## The flip of question [param question_id] has its new faces up: presses
+## are taken from now, unless the question is already won or gone.
+func _on_faces_up(question_id: int) -> void:
+	if question_id != _question_id or server.phase != CekihServer.Phase.PLAY:
+		return
+	for card in _cards:
+		if card.state == CekihCardView.State.RIGHT:
+			return
 	_filter.cards_shown(_clock_ms)
 
 
@@ -379,6 +408,8 @@ func _stop_card_tween(lane: int) -> void:
 func _on_result(type: CekihServer.Mark, lane: int, slot: int, score: int, question_id: int) -> void:
 	if _boards.has(slot):
 		_boards[slot].set_score(score)
+		if type == CekihServer.Mark.CORRECT:
+			_update_meters()
 	if question_id != _question_id:
 		return
 	var p := server.participant(slot)
@@ -403,6 +434,15 @@ func _on_result(type: CekihServer.Mark, lane: int, slot: int, score: int, questi
 		_cards[lane].mark_wrong(who, color)
 		_wrong_until[lane] = _clock_ms + config.wrong_mark_seconds * 1000.0
 		_play_sfx(_wrong_sfx, false)
+
+
+## Each board's meter: the player's right guesses out of the round's card
+## limit (or, with no limit, out of the cards won so far).
+func _update_meters() -> void:
+	var out_of := config.card_limit if config.card_limit > 0 else server.cards_won()
+	for slot: int in _boards:
+		var p := server.participant(slot)
+		_boards[slot].set_share(p.correct if p else 0, out_of)
 
 
 func _on_tick(time_left_ms: float) -> void:

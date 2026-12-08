@@ -15,6 +15,7 @@ const MAX_LAG_MS := 300.0
 const BOT_MIN_MS := 250.0
 const POINTS_CORRECT := 10
 const POINTS_WRONG := -5
+const CARD_LIMIT := 30
 const SANTAI := 0
 const SEDANG := 1
 const JAGO := 2
@@ -71,6 +72,7 @@ func _config() -> CekihConfig:
 	c.points_wrong = POINTS_WRONG
 	c.score_min = 0
 	c.correct_reveal_seconds = REVEAL_MS / 1000.0
+	c.card_limit = CARD_LIMIT
 	c.tick_ms = int(TICK_MS)
 	c.claim_window_ms = int(CLAIM_MS)
 	c.min_reaction_ms = int(MIN_REACTION_MS)
@@ -169,6 +171,60 @@ func test_round_ends_after_round_seconds() -> void:
 	assert_int(s.phase).is_equal(CekihServer.Phase.DONE)
 	assert_int(events.rounds_ended).is_equal(1)
 	assert_float(events.ticks[-1]).is_equal(0.0)
+
+
+func test_round_ends_after_the_last_card_of_the_limit_is_won() -> void:
+	# Arrange
+	var events := Log.new()
+	var cfg := _config()
+	cfg.card_limit = 3
+	var s := _start(events, 1, 0, 0, cfg)
+
+	# Act
+	_win(s, events, 1)
+	_win(s, events, 1)
+	var after_two := s.phase
+	_win(s, events, 1)
+
+	# Assert: no 4th card; the round is over long before its 30 s.
+	assert_int(after_two).is_equal(CekihServer.Phase.PLAY)
+	assert_int(s.phase).is_equal(CekihServer.Phase.DONE)
+	assert_int(events.rounds_ended).is_equal(1)
+	assert_int(events.questions.size()).is_equal(3)
+	assert_int(s.participant(1).correct).is_equal(3)
+
+
+func test_wrong_presses_do_not_use_up_the_card_limit() -> void:
+	# Arrange
+	var events := Log.new()
+	var cfg := _config()
+	cfg.card_limit = 1
+	var s := _start(events, 1, 0, 0, cfg)
+	var q := events.last()
+	_step_to(s, float(q["at"]) + 200.0)
+
+	# Act: a wrong press is not a card answered.
+	s.press(1, q["id"], _wrong_lane(events), 200.0)
+	_step_to(s, float(q["at"]) + 200.0 + CLAIM_MS + REVEAL_MS + 1.0)
+
+	# Assert
+	assert_int(s.phase).is_equal(CekihServer.Phase.PLAY)
+
+
+func test_card_limit_zero_means_only_the_timer_ends_the_round() -> void:
+	# Arrange
+	var events := Log.new()
+	var cfg := _config()
+	cfg.card_limit = 0
+	var s := _start(events, 1, 0, 0, cfg)
+
+	# Act
+	for i in 5:
+		_win(s, events, 1)
+
+	# Assert
+	assert_int(s.phase).is_equal(CekihServer.Phase.PLAY)
+	assert_int(events.questions.size()).is_equal(6)
 
 
 func test_press_after_the_round_ended_is_ignored() -> void:

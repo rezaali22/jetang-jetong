@@ -26,7 +26,6 @@ func _init(title_key: String, chip_text: String = "", title_size: int = TITLE_SI
 	add_theme_constant_override("separation", 16)
 	var back := PlayUi.icon_button(PlayIcon.Kind.BACK, "UI_BACK", back_side)
 	back.pressed.connect(func() -> void: back_pressed.emit())
-	UiSfxPlayer.mark(back, UiSfxPlayer.Kind.CLICK)
 	add_child(back)
 	var title := PlayUi.heading(title_key, title_size, PlayUi.ORANGE)
 	title.uppercase = true

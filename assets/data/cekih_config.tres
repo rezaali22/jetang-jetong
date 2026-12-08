@@ -11,14 +11,16 @@
 [resource]
 script = ExtResource("1_cfg")
 round_seconds = 30.0
+card_limit = 25
 countdown_from = 3
 count_step_seconds = 1.0
 max_players = 8
 points_correct = 10
 points_wrong = -5
 score_min = 0
-correct_reveal_seconds = 0.3
+correct_reveal_seconds = 0.15
 deal_anim_seconds = 0.15
+flip_anim_seconds = 0.2
 wrong_mark_seconds = 0.4
 chord_window_ms = 40
 low_time_seconds = 5.0

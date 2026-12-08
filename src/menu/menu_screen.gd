@@ -10,7 +10,8 @@
 ##                    ([MinigameSelectView]) -> the round
 ##   Lawan Bot     -> pick the bot ([BotSetupView]) -> "Pilih karakter"
 ##                    -> the VS splash ([BotVsView]) -> "Pilih minigame" -> the round
-##   the round     -> the minigame's name slammed in ([MinigameTitleIntro])
+##   the round     -> the minigame's description slammed in under its name
+##                    ([MinigameTitleIntro], text from [MinigameIntroTexts])
 ##                    -> "GET READY!" ([GetReadyView]) -> READY? GO!
 ##                    ([MinigameRoundView]); Back from the first two returns
 ##                    to the picker
@@ -96,6 +97,8 @@ var round_config: MinigameRoundConfig
 ## The title intro and Get Ready; loaded from
 ## [constant MinigameIntroConfig.DEFAULT_PATH] when unset.
 var intro_config: MinigameIntroConfig
+## The minigames' short descriptions for the intro (database, kept on the phone).
+var intro_texts: MinigameIntroTexts
 ## CEKIH's numbers, sounds and pictures; loaded from
 ## [constant CekihConfig.DEFAULT_PATH] when unset.
 var cekih_config: CekihConfig
@@ -178,6 +181,10 @@ func _ready() -> void:
 		round_config = load(MinigameRoundConfig.DEFAULT_PATH)
 	if intro_config == null:
 		intro_config = load(MinigameIntroConfig.DEFAULT_PATH)
+	if intro_texts == null:
+		intro_texts = MinigameIntroTexts.from_config(get_tree(), load(AccountScreen.DEFAULT_CONFIG))
+		# In the background: the copy saved last time is used until it answers.
+		intro_texts.fetch_all()
 	if cekih_config == null:
 		cekih_config = load(CekihConfig.DEFAULT_PATH)
 	_bot_choice = BotMatchSetup.from_config(bot_config)
@@ -549,7 +556,8 @@ func _on_minigame_chosen(id: String) -> void:
 
 ## The title intro brings its own sound and cuts in hard, as in the artifact.
 func _open_title_intro(id: String, look: MinigameIntroConfig.Look) -> void:
-	_title_intro = MinigameTitleIntro.new(intro_config, tr(MinigameCatalog.name_key(id)), look)
+	var description := intro_texts.text_for(id, TranslationServer.get_locale()) if intro_texts else ""
+	_title_intro = MinigameTitleIntro.new(intro_config, tr(MinigameCatalog.name_key(id)), look, description)
 	_title_intro.finished.connect(func() -> void: _open_get_ready(id, intro_config.pick_get_ready(rng)))
 	_title_intro.back.connect(_leave_pre_round)
 	_on_top(_title_intro)

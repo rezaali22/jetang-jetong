@@ -264,7 +264,6 @@ func _on_card(c: int, k: int) -> void:
 	elif k == 0:
 		_active = c
 		_restate()
-		_sfx(UiSfxPlayer.Kind.CLICK)
 	else:
 		turn(c, k)
 
@@ -289,7 +288,6 @@ func _input(event: InputEvent) -> void:
 	elif event.is_action_pressed("ui_right", true) or event.is_action_pressed("ui_left", true):
 		_active = posmod(_active + (1 if event.is_action("ui_right") else -1), COLUMNS)
 		_restate()
-		_sfx(UiSfxPlayer.Kind.CLICK)
 	elif event.is_action_pressed("ui_accept"):
 		var i := _picked_index()
 		if i >= 0:
