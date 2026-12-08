@@ -1,8 +1,8 @@
 ## The CEKIH results (the design's "waktu habis, hasil" screen): "WAKTU
 ## HABIS!" with three cards on the left, the "HASIL" board on the right
 ## listing every participant by score (equal scores share a place) with
-## their right and wrong counts, and a line counting down to the game
-## picker. Rows get shorter as more players fit (1-4, 5-6, 7-8).
+## their right and wrong counts, and a line saying a tap goes back to the
+## game picker. Rows get shorter as more players fit (1-4, 5-6, 7-8).
 ##
 ## Display only: the view hands it the final standings.
 ##
@@ -10,7 +10,7 @@
 ##   var results := CekihResultView.new(cfg)
 ##   add_child(results)
 ##   results.show_standings(server.participants)
-##   results.set_seconds_left(5)
+##   results.show_tap_prompt(true)
 class_name CekihResultView
 extends Control
 
@@ -64,11 +64,12 @@ func _init(p_config: CekihConfig) -> void:
 			"good": config.points_correct, "bad": absi(config.points_wrong)})
 	stage.add_child(_body)
 
-	_back = CekihLook.label("", CekihLook.nunito(800), 18, CekihLook.WHITE)
+	_back = CekihLook.label("CEKIH_RESULT_BACK", CekihLook.nunito(800), 18, CekihLook.WHITE)
 	CekihLook.shadow(_back, CekihLook.INK, Vector2(2, 2), 0)
 	_back.position = Vector2(40, 720 - 40 - 24)
 	_back.size = Vector2(560, 24)
 	_back.accessibility_live = AccessibilityServer.LIVE_POLITE
+	_back.visible = false
 	stage.add_child(_back)
 
 	_panel = _Panel.new()
@@ -102,9 +103,9 @@ func show_standings(participants: Array) -> void:
 			"good": config.points_correct, "bad": absi(config.points_wrong)})
 
 
-## The countdown line: back to the picker in [param seconds].
-func set_seconds_left(seconds: int) -> void:
-	_back.text = tr("CEKIH_RESULT_BACK").format({"n": maxi(0, seconds)})
+## Shows or hides the "tap anywhere to go back" line.
+func show_tap_prompt(on: bool) -> void:
+	_back.visible = on
 
 
 ## The "HASIL" board: a light frame, a chequered header, a row per player.

@@ -4,7 +4,7 @@
 ## with three cards and their lane marks, score boards P1-P4 left and P5-P8
 ## right, the controller at the bottom) and "Spesifikasi Implementasi
 ## CEKIH" (2026-12-08) for the flow: 3-2-1, play, results, then back to the
-## game picker after the hold.
+## game picker when the player taps the results.
 ##
 ## The round itself is decided by a [CekihServer]; this screen only sends
 ## the local player's presses (through a [CekihPressFilter], which drops
@@ -23,7 +23,7 @@
 class_name CekihView
 extends Control
 
-## Back to the minigame picker (the results ran out, or the player left).
+## Back to the minigame picker (the player tapped the results, or left).
 signal left
 ## The round ended: final standings (Array of [CekihServer.Participant]).
 signal finished(participants: Array)
@@ -64,6 +64,7 @@ var _results: CekihResultView
 ## results, which cover them whole, so they are not drawn for nothing.
 var _play_layers: Array[CanvasItem] = []
 var _music: AudioStreamPlayer
+var _result_music: AudioStreamPlayer
 var _right_sfx: AudioStreamPlayer
 var _wrong_sfx: AudioStreamPlayer
 var _confirm: PlayConfirm
@@ -83,7 +84,9 @@ var _shown_count := -1
 ## When each lane's cross comes off (our clock, ms; 0 = none).
 var _wrong_until: Array[float] = [0.0, 0.0, 0.0]
 var _duck_until_ms := 0.0
-var _hold_left := -1.0
+## On the results: taps count once this reaches 0 (seconds; -1 = not
+## on the results).
+var _tap_lock_left := -1.0
 ## Our clock when each lane's button may come up again; -1 while held.
 var _release_at: Array[float] = [0.0, 0.0, 0.0]
 ## Which lane each finger or key holds (to let it up on release).
@@ -120,6 +123,11 @@ func begin() -> void:
 ## The Back key: during the round, pause and ask first; on the results,
 ## leave. Returns true (the press is used up).
 func handle_back() -> bool:
+	if _tap_lock_left >= 0.0:
+		# Back is deliberate: no lock.
+		_tap_lock_left = 0.0
+		_leave_results()
+		return true
 	if _confirm:
 		_confirm.close()
 		_confirm = null
@@ -159,8 +167,8 @@ func show_demo(what: String, demo_seed: int = 7) -> void:
 				_step(0.05)
 	_set_paused(true)
 	if what == "result":
-		_hold_left = config.result_hold_seconds
-		_results.set_seconds_left(ceili(_hold_left))
+		_tap_lock_left = 0.0
+		_results.show_tap_prompt(true)
 	set_process_input(false)
 
 
@@ -199,12 +207,10 @@ func _step(delta: float) -> void:
 	if _duck_until_ms > 0.0 and _clock_ms >= _duck_until_ms:
 		_duck_until_ms = 0.0
 		_music.volume_db = config.music_volume_db
-	if _hold_left >= 0.0:
-		_hold_left -= delta
-		_results.set_seconds_left(ceili(_hold_left))
-		if _hold_left <= 0.0:
-			_hold_left = -1.0
-			left.emit()
+	if _tap_lock_left > 0.0:
+		_tap_lock_left = maxf(0.0, _tap_lock_left - delta)
+		if _tap_lock_left == 0.0:
+			_results.show_tap_prompt(true)
 
 
 # --- Building ------------------------------------------------------------------
@@ -269,6 +275,7 @@ func _build() -> void:
 	add_child(_results)
 
 	_music = _player(config.music, GameSettings.MUSIC_BUS, config.music_volume_db)
+	_result_music = _player(config.result_music, GameSettings.MUSIC_BUS, config.result_music_volume_db)
 	_right_sfx = _player(config.correct_sound, GameSettings.SFX_BUS, config.sfx_volume_db)
 	_right_sfx.max_polyphony = 4
 	_wrong_sfx = _player(config.wrong_sound, GameSettings.SFX_BUS, config.sfx_volume_db)
@@ -413,9 +420,38 @@ func _on_round_ended(participants: Array) -> void:
 	_held_by.clear()
 	_results.show_standings(participants)
 	_show_results(true)
-	_hold_left = config.result_hold_seconds
-	_results.set_seconds_left(ceili(_hold_left))
+	_tap_lock_left = config.result_tap_lock_seconds
+	_results.show_tap_prompt(_tap_lock_left <= 0.0)
+	if config.result_music:
+		_result_music.volume_db = config.result_music_volume_db
+		_result_music.play()
 	finished.emit(participants)
+
+
+## Off the results to the game picker (once; taps count only after
+## [member CekihConfig.result_tap_lock_seconds]).
+func _leave_results() -> void:
+	if _tap_lock_left != 0.0:
+		return
+	_tap_lock_left = -1.0
+	_result_music.stop()
+	left.emit()
+
+
+## A tap, click, key or pad button going down on the results.
+func _results_input(event: InputEvent) -> void:
+	var down := false
+	if event is InputEventScreenTouch:
+		down = event.pressed
+	elif event is InputEventMouseButton:
+		down = event.pressed and event.device != InputEvent.DEVICE_ID_EMULATION
+	elif event is InputEventKey:
+		down = event.pressed and not event.echo
+	elif event is InputEventJoypadButton:
+		down = event.pressed
+	if down:
+		get_viewport().set_input_as_handled()
+		_leave_results()
 
 
 ## Plays a sound effect and dips the music under it. [param overlap] lets
@@ -436,6 +472,9 @@ func _play_sfx(p: AudioStreamPlayer, overlap: bool) -> void:
 
 func _input(event: InputEvent) -> void:
 	if _paused or _confirm or not visible:
+		return
+	if _tap_lock_left >= 0.0:
+		_results_input(event)
 		return
 	if event is InputEventScreenTouch:
 		_touch(event.index, event.position, event.pressed)
@@ -530,6 +569,7 @@ func _flash_count(text: String) -> void:
 func _set_paused(on: bool) -> void:
 	_paused = on
 	_music.stream_paused = on
+	_result_music.stream_paused = on
 
 
 func _ask_quit() -> void:

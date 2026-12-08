@@ -6,6 +6,7 @@
 [ext_resource type="AudioStream" path="res://assets/audio/ingame/retro_arcade_comedy_funk_smooth.mp3" id="4_music"]
 [ext_resource type="AudioStream" path="res://assets/audio/ingame/sfx_cekih_benar_v3.mp3" id="5_right"]
 [ext_resource type="AudioStream" path="res://assets/audio/ingame/sfx_cekih_salah_tetot.mp3" id="6_wrong"]
+[ext_resource type="AudioStream" uid="uid://dx57d37efdyid" path="res://assets/audio/ingame/result_brass_funk_citypop.mp3" id="7_result"]
 
 [resource]
 script = ExtResource("1_cfg")
@@ -21,7 +22,7 @@ deal_anim_seconds = 0.15
 wrong_mark_seconds = 0.4
 chord_window_ms = 40
 low_time_seconds = 5.0
-result_hold_seconds = 5.0
+result_tap_lock_seconds = 1.0
 tick_ms = 250
 claim_window_ms = 80
 min_reaction_ms = 100
@@ -40,6 +41,8 @@ result_backdrop_brightness = 0.55
 result_backdrop_saturation = 0.6
 music = ExtResource("4_music")
 music_volume_db = -4.0
+result_music = ExtResource("7_result")
+result_music_volume_db = -4.0
 correct_sound = ExtResource("5_right")
 wrong_sound = ExtResource("6_wrong")
 sfx_volume_db = 0.0

@@ -40,8 +40,10 @@ const DEFAULT_PATH := "res://assets/data/cekih_config.tres"
 @export_range(0, 200) var chord_window_ms: int = 40
 ## LOW_TIME: the bomb timer turns red from here.
 @export_range(0.0, 30.0) var low_time_seconds: float = 5.0
-## RESULT_HOLD: the results stay this long, then back to the game picker.
-@export_range(1.0, 30.0) var result_hold_seconds: float = 5.0
+## The results stay until the player taps (or presses a key or button).
+## Taps in the first this-many seconds are ignored, so presses still
+## mashed at the round's end do not close them at once.
+@export_range(0.0, 5.0) var result_tap_lock_seconds: float = 1.0
 
 @export_group("Server")
 ## How often the server sends the time left (screens smooth it between).
@@ -88,6 +90,10 @@ const DEFAULT_PATH := "res://assets/data/cekih_config.tres"
 ## Plays from the 3-2-1 to round end, looped (retro arcade comedy funk).
 @export var music: AudioStream
 @export var music_volume_db: float = -4.0
+## Plays, looped, from the moment the results show the points until the
+## player leaves them (brass funk city pop).
+@export var result_music: AudioStream
+@export var result_music_volume_db: float = -4.0
 ## CK+3: anyone's right answer. Several may overlap.
 @export var correct_sound: AudioStream
 ## CK-: a wrong answer. A new one cuts the last one off.
