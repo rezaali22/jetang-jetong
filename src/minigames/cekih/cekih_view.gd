@@ -60,6 +60,9 @@ var _boards: Dictionary = {}
 var _controller: CekihController
 var _count: Label
 var _results: CekihResultView
+## The play screen's layers (photo, stage, scanlines): hidden under the
+## results, which cover them whole, so they are not drawn for nothing.
+var _play_layers: Array[CanvasItem] = []
 var _music: AudioStreamPlayer
 var _right_sfx: AudioStreamPlayer
 var _wrong_sfx: AudioStreamPlayer
@@ -109,7 +112,7 @@ func _init(p_config: CekihConfig, p_server: CekihServer) -> void:
 
 ## Starts the round at the 3-2-1.
 func begin() -> void:
-	_results.visible = false
+	_show_results(false)
 	_paused = false
 	server.start()
 
@@ -208,7 +211,8 @@ func _step(delta: float) -> void:
 
 
 func _build() -> void:
-	add_child(CekihBackdrop.new(config.play_backdrop, true, 0.0))
+	var photo := CekihBackdrop.new(config.play_backdrop, true, 0.0)
+	add_child(photo)
 	_stage = PlayUi.make_stage(self)
 
 	_bomb = CekihBombTimer.new(config.round_seconds, config.low_time_seconds)
@@ -256,7 +260,9 @@ func _build() -> void:
 	_count.visible = false
 	_stage.add_child(_count)
 
-	add_child(CekihBackdrop.new(null, false, 0.18))
+	var scanlines := CekihBackdrop.new(null, false, 0.18)
+	add_child(scanlines)
+	_play_layers = [photo, _stage, scanlines]
 
 	_results = CekihResultView.new(config)
 	_results.visible = false
@@ -311,6 +317,9 @@ func _on_countdown(count_from: int, step_ms: float) -> void:
 	_count_step_ms = step_ms
 	_count_left_ms = count_from * step_ms
 	_shown_count = -1
+	if config.music:
+		_music.volume_db = config.music_volume_db
+		_music.play()
 
 
 func _on_round_started(participants: Array, _start_at_ms: float) -> void:
@@ -318,7 +327,7 @@ func _on_round_started(participants: Array, _start_at_ms: float) -> void:
 	_count.visible = false
 	_build_boards(participants)
 	_marks.visible = true
-	if config.music:
+	if config.music and not _music.playing:
 		_music.volume_db = config.music_volume_db
 		_music.play()
 
@@ -403,7 +412,7 @@ func _on_round_ended(participants: Array) -> void:
 		_controller.set_down(lane, false)
 	_held_by.clear()
 	_results.show_standings(participants)
-	_results.visible = true
+	_show_results(true)
 	_hold_left = config.result_hold_seconds
 	_results.set_seconds_left(ceili(_hold_left))
 	finished.emit(participants)
@@ -502,6 +511,13 @@ static func _pad_lane(button: JoyButton) -> int:
 
 
 # --- Countdown, pause --------------------------------------------------------------
+
+
+## The results over the play screen ([param on]), or the play screen alone.
+func _show_results(on: bool) -> void:
+	_results.visible = on
+	for layer in _play_layers:
+		layer.visible = not on
 
 
 func _flash_count(text: String) -> void:

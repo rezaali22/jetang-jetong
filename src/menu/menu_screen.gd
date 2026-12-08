@@ -121,6 +121,9 @@ var _picker_chip := ""
 var _round: MinigameRoundView
 ## CEKIH, the first real minigame, in place of the stand-in round.
 var _cekih: CekihView
+## The pages under CEKIH, hidden and stopped while it covers them, with the
+## process mode each had: { CanvasItem: ProcessMode }.
+var _under_cekih := {}
 ## The minigame's name slammed in, then "GET READY!", before the round.
 var _title_intro: MinigameTitleIntro
 var _get_ready: GetReadyView
@@ -583,11 +586,36 @@ func _open_cekih(server: CekihServer) -> void:
 	_cekih = CekihView.new(cekih_config, server)
 	_cekih.left.connect(_close_round)
 	_on_top(_cekih)
-	_cekih.begin()
 	if _get_ready:
 		_get_ready.queue_free()
 		_get_ready = null
+	_freeze_under_cekih()
+	_cekih.begin()
 	_fade_music(false)
+
+
+## CEKIH covers the whole screen: the menu under it neither draws nor runs
+## until it closes, so the round gets the frame to itself.
+func _freeze_under_cekih() -> void:
+	for child in get_children():
+		if child == _cekih or child == _toast or not child is CanvasItem:
+			continue
+		var page := child as CanvasItem
+		# Hidden already, or on its way out (see _dismiss).
+		if not page.visible or page.is_queued_for_deletion() or page.process_mode == Node.PROCESS_MODE_DISABLED:
+			continue
+		_under_cekih[page] = page.process_mode
+		page.visible = false
+		page.process_mode = Node.PROCESS_MODE_DISABLED
+
+
+## Back from CEKIH: the pages under it as they were.
+func _thaw_under_cekih() -> void:
+	for page: CanvasItem in _under_cekih:
+		if is_instance_valid(page):
+			page.process_mode = _under_cekih[page]
+			page.visible = true
+	_under_cekih.clear()
 
 
 ## Back from the title intro or Get Ready: to the picker.
@@ -618,6 +646,7 @@ func _close_round() -> void:
 		_dismiss(_round)
 		_round = null
 	if _cekih:
+		_thaw_under_cekih()
 		_dismiss(_cekih)
 		_cekih = null
 		_fade_music(true)

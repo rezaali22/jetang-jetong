@@ -85,7 +85,7 @@ const DEFAULT_PATH := "res://assets/data/cekih_config.tres"
 @export_range(0.0, 1.0) var result_backdrop_saturation: float = 0.6
 
 @export_group("Sound")
-## Plays from round start to round end (Robot Tetotot, 30 s loop).
+## Plays from the 3-2-1 to round end, looped (retro arcade comedy funk).
 @export var music: AudioStream
 @export var music_volume_db: float = -4.0
 ## CK+3: anyone's right answer. Several may overlap.
