@@ -1,0 +1,79 @@
+[gd_resource type="Resource" script_class="MeledakConfig" format=3]
+
+[ext_resource type="Script" path="res://src/minigames/meledak/meledak_config.gd" id="1_cfg"]
+[ext_resource type="AudioStream" path="res://assets/audio/ingame/meledak_neon_fuse_loop.wav" id="2_music"]
+[ext_resource type="AudioStream" path="res://assets/audio/intro/ledakan.mp3" id="3_boom"]
+[ext_resource type="AudioStream" path="res://assets/audio/ingame/result_brass_funk_citypop.mp3" id="4_win"]
+[ext_resource type="AudioStream" path="res://assets/audio/ingame/sfx_cekih_salah_tetot.mp3" id="5_lose"]
+[ext_resource type="AudioStream" path="res://assets/audio/ui/click_alt.mp3" id="6_place"]
+[ext_resource type="AudioStream" path="res://assets/audio/ui/select_wung.mp3" id="7_pickup"]
+[ext_resource type="PackedScene" path="res://assets/models/meledak/koboi.glb" id="8_koboi"]
+
+[resource]
+script = ExtResource("1_cfg")
+round_seconds = 120.0
+warmup_seconds = 3.0
+ticks_per_second = 60
+hitstop_seconds = 0.07
+player_count = 8
+tutorial_seconds = 5.0
+cols = 23
+rows = 17
+crate_chance = 0.38
+spawn_clear_radius = 2
+spawns = PackedVector2Array(11, 15, 21, 1, 1, 15, 21, 15, 1, 1, 11, 1, 1, 8, 21, 8)
+base_speed = 4.0
+speed_step = 0.6
+max_speed = 6.4
+base_bombs = 1
+max_bombs = 5
+base_range = 2
+max_range = 6
+turn_buffer_seconds = 0.18
+fuse_seconds = 2.2
+chain_seconds = 0.09
+spread_seconds_per_tile = 0.025
+lethal_seconds = 0.45
+blast_seconds = 0.7
+crate_break_seconds = 0.15
+item_drop_chance = 0.32
+item_fireproof_seconds = 0.6
+item_pickup_delay = 0.2
+dropped_item_fireproof_seconds = 1.0
+respawn_seconds = 2.5
+respawn_invulnerable_seconds = 2.0
+human_min_respawn_row = 3
+kill_points = 1
+self_kill_penalty = 1
+sudden_death_seconds = 30.0
+sudden_death_rings = 2
+pillar_interval_seconds = 0.22
+pillar_fall_seconds = 0.4
+pillar_warning_count = 4
+bot_enemy_bomb_chance = PackedFloat32Array(0.45, 0.75, 0.9)
+bot_crate_bomb_chance = PackedFloat32Array(0.4, 0.55, 0.65)
+bot_hunt_chance = PackedFloat32Array(0.3, 0.5, 0.7)
+bot_idle_chance = PackedFloat32Array(0.45, 0.3, 0.15)
+bot_reaction_seconds = PackedFloat32Array(0.14, 0, 0)
+bot_idle_min_seconds = 0.15
+bot_idle_max_seconds = 0.45
+bot_escape_steps = 7
+bot_flee_steps = 12
+bot_item_steps = 8
+bot_search_steps = 30
+bot_arrive_margin_before = 0.7
+bot_arrive_margin_after = 0.55
+default_bot_difficulty = 1
+music = ExtResource("2_music")
+music_volume_db = -8.0
+explosion_sound = ExtResource("3_boom")
+explosion_duck_db = 3.0
+explosion_floor_db = -18.0
+win_sound = ExtResource("4_win")
+lose_sound = ExtResource("5_lose")
+place_sound = ExtResource("6_place")
+pickup_sound = ExtResource("7_pickup")
+sfx_volume_db = -10.0
+result_tap_lock_seconds = 1.0
+koboi_model = ExtResource("8_koboi")
+koboi_scale = 1.25
