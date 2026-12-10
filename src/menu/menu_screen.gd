@@ -40,6 +40,10 @@
 ##   --menu-view=cekih|cekih-play|cekih-right|cekih-wrong|cekih-result
 ##       CEKIH with P1-P4 and two bots, playing itself: the 3-2-1, then held
 ##       mid-round, on a right answer, on a wrong one, or on the results
+##   --menu-view=meledak|meledak-play|meledak-sudden|meledak-result
+##       MELEDAK (P1 + 7 bots): its 3-2-1, or playing itself and held a
+##       moment into the fight, in sudden death, or on the winner screen
+##   --menu-view=meledak-how      MELEDAK's how-to-play card, held
 ##   --menu-pick=<minigame id>    marked on the picker (screenshots)
 ##   --menu-view=intro-maze|intro-bomb|ready-1|ready-2|ready-3
 ##       the title intro for the --menu-pick minigame in one look (it runs
@@ -102,6 +106,9 @@ var intro_texts: MinigameIntroTexts
 ## CEKIH's numbers, sounds and pictures; loaded from
 ## [constant CekihConfig.DEFAULT_PATH] when unset.
 var cekih_config: CekihConfig
+## MELEDAK's numbers and sounds; loaded from
+## [constant MeledakConfig.DEFAULT_PATH] when unset.
+var meledak_config: MeledakConfig
 ## Injectable for tests; randomised otherwise.
 var rng: RandomNumberGenerator
 
@@ -124,6 +131,10 @@ var _picker_chip := ""
 var _round: MinigameRoundView
 ## CEKIH, the first real minigame, in place of the stand-in round.
 var _cekih: CekihView
+## MELEDAK (3D, under the HUD): covers the menu like CEKIH.
+var _meledak: MeledakView
+## MELEDAK's how-to-play card, between its title intro and Get Ready.
+var _tutorial: MeledakTutorial
 ## The pages under CEKIH, hidden and stopped while it covers them, with the
 ## process mode each had: { CanvasItem: ProcessMode }.
 var _under_cekih := {}
@@ -187,6 +198,8 @@ func _ready() -> void:
 		intro_texts.fetch_all()
 	if cekih_config == null:
 		cekih_config = load(CekihConfig.DEFAULT_PATH)
+	if meledak_config == null:
+		meledak_config = load(MeledakConfig.DEFAULT_PATH)
 	_bot_choice = BotMatchSetup.from_config(bot_config)
 	if rng == null:
 		rng = RandomNumberGenerator.new()
@@ -255,6 +268,19 @@ func _ready() -> void:
 			_open_cekih(CekihServer.with_field(cekih_config, 4, 2, 1, rng))
 			if view != "cekih":
 				_cekih.show_demo.call_deferred(view.get_slice("-", 1), rng.randi())
+		"meledak", "meledak-play", "meledak-sudden", "meledak-result":
+			_open_picker(tr("UI_MENU_SOLO"))
+			_picker.visible = false
+			_last_minigame = MeledakView.MINIGAME_ID
+			_open_meledak()
+			if view != "meledak":
+				_meledak.show_demo.call_deferred(view.get_slice("-", 1))
+		"meledak-how":
+			_open_picker(tr("UI_MENU_SOLO"))
+			_picker.visible = false
+			_fade_music(false)
+			_open_tutorial(MeledakView.MINIGAME_ID)
+			_tutorial.hold = true
 		"intro-maze", "intro-bomb":
 			_open_picker(tr("UI_MENU_SOLO"))
 			_picker.visible = false
@@ -545,7 +571,7 @@ func _close_picker() -> void:
 ## Ready, then the round. Until each minigame is built, the round is the
 ## tap-race stand-in (CEKIH is built: [CekihView]).
 func _on_minigame_chosen(id: String) -> void:
-	if _round or _cekih or _title_intro or _get_ready or not _picker:
+	if _round or _cekih or _meledak or _title_intro or _tutorial or _get_ready or not _picker:
 		return
 	_last_minigame = id
 	settings.vibrate()
@@ -558,9 +584,24 @@ func _on_minigame_chosen(id: String) -> void:
 func _open_title_intro(id: String, look: MinigameIntroConfig.Look) -> void:
 	var description := intro_texts.text_for(id, TranslationServer.get_locale()) if intro_texts else ""
 	_title_intro = MinigameTitleIntro.new(intro_config, tr(MinigameCatalog.name_key(id)), look, description)
-	_title_intro.finished.connect(func() -> void: _open_get_ready(id, intro_config.pick_get_ready(rng)))
+	_title_intro.finished.connect(func() -> void:
+		if id == MeledakView.MINIGAME_ID:
+			_open_tutorial(id)
+		else:
+			_open_get_ready(id, intro_config.pick_get_ready(rng)))
 	_title_intro.back.connect(_leave_pre_round)
 	_on_top(_title_intro)
+
+
+## MELEDAK's how-to-play card, held long enough to read, then Get Ready.
+func _open_tutorial(id: String) -> void:
+	_tutorial = MeledakTutorial.new(meledak_config)
+	_tutorial.finished.connect(func() -> void: _open_get_ready(id, intro_config.pick_get_ready(rng)))
+	_tutorial.back.connect(_leave_pre_round)
+	_on_top(_tutorial)
+	if _title_intro:
+		_title_intro.queue_free()
+		_title_intro = null
 
 
 func _open_get_ready(id: String, stream: VideoStream) -> void:
@@ -571,12 +612,18 @@ func _open_get_ready(id: String, stream: VideoStream) -> void:
 	if _title_intro:
 		_title_intro.queue_free()
 		_title_intro = null
+	if _tutorial:
+		_tutorial.queue_free()
+		_tutorial = null
 
 
 ## The round, straight to "READY?" (no intro card).
 func _open_round(id: String) -> void:
 	if id == CekihView.MINIGAME_ID:
 		_open_cekih(CekihServer.for_match(cekih_config, bot_config, _picker_bot, rng))
+		return
+	if id == MeledakView.MINIGAME_ID:
+		_open_meledak()
 		return
 	_round = MinigameRoundView.new(catalog, round_config, id, _picker_chip, _nickname(), _picker_bot, bot_config)
 	_round.left.connect(_close_round)
@@ -597,16 +644,30 @@ func _open_cekih(server: CekihServer) -> void:
 	if _get_ready:
 		_get_ready.queue_free()
 		_get_ready = null
-	_freeze_under_cekih()
+	_freeze_under_cekih(_cekih)
 	_cekih.begin()
 	_fade_music(false)
 
 
-## CEKIH covers the whole screen: the menu under it neither draws nor runs
-## until it closes, so the round gets the frame to itself.
-func _freeze_under_cekih() -> void:
+## MELEDAK, straight to its 3-2-1. Its 3D arena draws under every page, so
+## the menu's pages are hidden while it is up; it brings its own music.
+func _open_meledak() -> void:
+	_meledak = MeledakView.new(meledak_config, rng.randi())
+	_meledak.left.connect(_close_round)
+	_on_top(_meledak)
+	if _get_ready:
+		_get_ready.queue_free()
+		_get_ready = null
+	_freeze_under_cekih(_meledak)
+	_meledak.begin()
+	_fade_music(false)
+
+
+## CEKIH (or MELEDAK, [param cover]) covers the whole screen: the menu under
+## it neither draws nor runs until it closes, so the round gets the frame to itself.
+func _freeze_under_cekih(cover: Control) -> void:
 	for child in get_children():
-		if child == _cekih or child == _toast or not child is CanvasItem:
+		if child == cover or child == _toast or not child is CanvasItem:
 			continue
 		var page := child as CanvasItem
 		# Hidden already, or on its way out (see _dismiss).
@@ -628,10 +689,11 @@ func _thaw_under_cekih() -> void:
 
 ## Back from the title intro or Get Ready: to the picker.
 func _leave_pre_round() -> void:
-	for page: Control in [_title_intro, _get_ready]:
+	for page: Control in [_title_intro, _tutorial, _get_ready]:
 		if page:
 			_dismiss(page)
 	_title_intro = null
+	_tutorial = null
 	_get_ready = null
 	_fade_music(true)
 	_close_round()
@@ -657,6 +719,11 @@ func _close_round() -> void:
 		_thaw_under_cekih()
 		_dismiss(_cekih)
 		_cekih = null
+		_fade_music(true)
+	if _meledak:
+		_thaw_under_cekih()
+		_dismiss(_meledak)
+		_meledak = null
 		_fade_music(true)
 	if _picker:
 		_picker.visible = true
@@ -1019,8 +1086,12 @@ func _go_back(from_system: bool) -> void:
 		_round.handle_back()
 	elif _cekih:
 		_cekih.handle_back()
+	elif _meledak:
+		_meledak.handle_back()
 	elif _get_ready:
 		_get_ready.handle_back()
+	elif _tutorial:
+		_tutorial.handle_back()
 	elif _title_intro:
 		_title_intro.handle_back()
 	elif _picker:

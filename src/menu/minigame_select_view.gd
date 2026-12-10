@@ -362,7 +362,8 @@ func _column_at(p: Vector2) -> int:
 ## does it ([constant DIM_BRIGHTNESS], [constant DIM_SATURATION]).
 ## Also the banner at the top of a round ([MinigameRoundView]).
 ## A minigame with art ([method MinigameCatalog.art_of]) shows its baked
-## card picture instead of stripes, icon and name.
+## card picture instead of stripes, icon and name; MELEDAK's card is drawn
+## live and animated ([MeledakCardArt]).
 ##
 ## Example:
 ##   var t := MinigameSelectView.Tile.new(id, catalog.color_of(i), catalog.shape_of(i), catalog.art_of(i), catalog.art_dim_of(i))
@@ -390,6 +391,8 @@ class Tile:
 			selected = value
 			z_index = 1 if value else 0
 			_lift(value)
+			if _live:
+				_live.selected = value
 			queue_redraw()
 
 	## Darkened and greyed, for cards that are not picked.
@@ -399,6 +402,8 @@ class Tile:
 				return
 			dimmed = value
 			_recolor_name()
+			if _live:
+				_live.dimmed = value
 			queue_redraw()
 
 	## Fitted name size by "text|room": the same names come round again
@@ -414,6 +419,8 @@ class Tile:
 	var _art_dim: Texture2D
 	var _name: Label
 	var _lift_tween: Tween
+	## MELEDAK's animated card, made the first time this tile shows it.
+	var _live: MeledakCardArt
 
 	func _init(id: String, color: Color, shape: MinigameCatalog.Shape, art: Texture2D = null,
 			art_dim: Texture2D = null) -> void:
@@ -458,7 +465,17 @@ class Tile:
 		_art_dim = art_dim
 		# The baked card is 2x the design size: mipmaps keep it smooth smaller.
 		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if art else CanvasItem.TEXTURE_FILTER_PARENT_NODE
-		_name.visible = art == null
+		var live := MinigameCatalog.LIVE_ART_IDS.has(id)
+		if live and _live == null:
+			_live = MeledakCardArt.new()
+			add_child(_live)
+			move_child(_live, 0)
+			_live.size = size
+			_live.selected = selected
+			_live.dimmed = dimmed
+		if _live:
+			_live.visible = live
+		_name.visible = art == null and not live
 		_retext()
 		queue_redraw()
 
@@ -483,6 +500,8 @@ class Tile:
 		match what:
 			NOTIFICATION_RESIZED:
 				_layout()
+				if _live:
+					_live.size = size
 			NOTIFICATION_TRANSLATION_CHANGED:
 				if _name:
 					_retext()
@@ -529,6 +548,10 @@ class Tile:
 		var r := Rect2(Vector2.ZERO, size)
 		if selected:
 			_draw_glow(r)
+		if _live and _live.visible:
+			if selected:
+				draw_rect(r.grow(RING * 0.5), PlayUi.YELLOW, false, RING)
+			return
 		draw_rect(r, tint(_color))
 		if _art:
 			# Baked for the picker's card shape; a wider card (the round's

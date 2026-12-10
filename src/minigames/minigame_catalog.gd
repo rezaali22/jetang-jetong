@@ -21,6 +21,9 @@ enum Shape { CIRCLE, SQUARE, TRIANGLE, PENTAGON }
 @export var colors: PackedColorArray = PackedColorArray()
 ## Ids that get the "Baru!" tag.
 @export var new_ids: PackedStringArray = PackedStringArray()
+## Ids whose card is drawn live by its own code (MELEDAK's animated card,
+## [MeledakCardArt]) instead of a baked picture.
+const LIVE_ART_IDS: Array[String] = ["meledak"]
 ## Ids drawn as an art card (picture + logo) instead of icon + name.
 @export var art_ids: PackedStringArray = PackedStringArray()
 ## The baked card per [member art_ids] entry, same order; the card when not
@@ -43,12 +46,13 @@ func color_of(index: int) -> Color:
 	return colors[index] if index < colors.size() else PlayUi.PURPLE
 
 
-## The tile icon for the minigame at [param index]. Art cards have no icon
-## and are skipped, so the other tiles keep the prototype's repeating order.
+## The tile icon for the minigame at [param index]. Art cards (baked or
+## live) have no icon and are skipped, so the other tiles keep the
+## prototype's repeating order.
 func shape_of(index: int) -> Shape:
 	var plain := 0
 	for i in mini(index, ids.size()):
-		if not art_ids.has(ids[i]):
+		if not art_ids.has(ids[i]) and not LIVE_ART_IDS.has(ids[i]):
 			plain += 1
 	return (plain % 4) as Shape
 
