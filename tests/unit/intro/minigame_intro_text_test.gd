@@ -69,3 +69,30 @@ func test_pick_uses_the_language_then_indonesian_then_nothing() -> void:
 	assert_str(MinigameIntroTexts.pick(both, "id")).is_equal("Tekan kartu paling besar")
 	assert_str(MinigameIntroTexts.pick(only_id, "en")).is_equal("Lempar sandalnya")
 	assert_str(MinigameIntroTexts.pick({}, "en")).is_empty()
+
+
+func test_parse_rows_with_the_name_prefix_reads_the_name_columns() -> void:
+	# Arrange
+	var rows: Array = [
+		{"id": "cekih", "name_id": "Cekih", "name_en": "Cekih", "intro_id": "Tekan kartu paling besar"},
+		{"id": "sambal_pedas", "name_id": "Sambal Pedas", "name_en": " "},
+	]
+
+	# Act
+	var names := MinigameIntroTexts.parse_rows(rows, MinigameIntroTexts.NAME_PREFIX)
+
+	# Assert
+	assert_array(names.keys()).contains_exactly_in_any_order(["cekih", "sambal_pedas"])
+	assert_str(names["sambal_pedas"]["id"]).is_equal("Sambal Pedas")
+	assert_bool(names["sambal_pedas"].has("en")).is_false()
+
+
+func test_catalog_name_of_prefers_the_database_then_the_translation() -> void:
+	# Arrange
+	var catalog := MinigameCatalog.new()
+	catalog.name_lookup = func(id: String, _locale: String) -> String:
+		return "Dari DB" if id == "cekih" else ""
+
+	# Act / Assert
+	assert_str(catalog.name_of("cekih")).is_equal("Dari DB")
+	assert_str(catalog.name_of("no_such_game")).is_equal(MinigameCatalog.name_key("no_such_game"))

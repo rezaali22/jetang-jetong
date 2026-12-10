@@ -115,6 +115,7 @@ func _init(p_catalog: MinigameCatalog, chip_text: String, selected_id: String = 
 		var row: Array[Tile] = []
 		for k in REACH * 2 + 1:
 			var card := Tile.new("", Color.BLACK, MinigameCatalog.Shape.CIRCLE)
+			card.name_of = catalog.name_of
 			card.focus_mode = Control.FOCUS_NONE
 			# The picker plays the cards' sounds itself (_on_card): a tap that
 			# only moves the pick must not sound like entering the game.
@@ -367,6 +368,7 @@ func _column_at(p: Vector2) -> int:
 ##
 ## Example:
 ##   var t := MinigameSelectView.Tile.new(id, catalog.color_of(i), catalog.shape_of(i), catalog.art_of(i), catalog.art_dim_of(i))
+##   t.name_of = catalog.name_of
 class Tile:
 	extends Button
 
@@ -405,6 +407,14 @@ class Tile:
 			if _live:
 				_live.dimmed = value
 			queue_redraw()
+
+	## id -> shown name ([method MinigameCatalog.name_of]); unset: the
+	## translation of the name key.
+	var name_of: Callable:
+		set(value):
+			name_of = value
+			if _name:
+				_retext()
 
 	## Fitted name size by "text|room": the same names come round again
 	## and again as the columns turn.
@@ -512,8 +522,12 @@ class Tile:
 		_name.add_theme_color_override("font_shadow_color", tint(PlayUi.PURPLE_DEEP))
 
 	func _retext() -> void:
-		var shown := tr(MinigameCatalog.name_key(_id)) if not _id.is_empty() else ""
+		var shown := ""
+		if not _id.is_empty():
+			shown = name_of.call(_id) if name_of.is_valid() else tr(MinigameCatalog.name_key(_id))
 		_name.text = shown.to_upper()
+		if _live:
+			_live.title = shown
 		accessibility_name = shown
 		_layout()
 

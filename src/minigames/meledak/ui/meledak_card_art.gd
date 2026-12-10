@@ -1,9 +1,9 @@
 ## MELEDAK's card on "Pilih minigame", drawn live from the prototype's
 ## lobby tile: an orange-and-gold sunburst, a purple grid along the
-## bottom, the dynamite logo, and "MELEDAK" in Bungee with bouncing letters
-## and a red extrusion. Not picked, the dynamite just wobbles and its spark
-## flickers; picked, it blows up every 2.6 s (burst, flash, flying bits,
-## smoke) while the title shakes.
+## bottom, the dynamite logo, and the name ([member title], "MELEDAK" until
+## set) in Bungee with bouncing letters and a red extrusion. Not picked,
+## the dynamite just wobbles and its spark flickers; picked, it blows up
+## every 2.6 s (burst, flash, flying bits, smoke) while the title shakes.
 ##
 ## Drawn in the prototype's 720 x 260 tile frame, scaled to the card's
 ## height (the card is wider, so the frame is widened to fit).
@@ -29,8 +29,11 @@ const RED_DARK := Color("8a1020")
 const BORDER := Color("f4f4f4")
 const FLASH := Color("fffbd0")
 const SMOKE := Color("9c8bc4")
-## Per letter: turn (degrees) and lift (px), as the prototype's --r and --y.
-const LETTERS: Array[String] = ["M", "E", "L", "E", "D", "A", "K"]
+## The title's left edge may not come further in than this (frame px),
+## clear of the logo; a longer name is drawn smaller. "MELEDAK" fits.
+const TITLE_LEFT := 260.0
+## Per letter: turn (degrees) and lift (px), as the prototype's --r and --y;
+## a name longer than seven letters goes round them again.
 const TURNS: Array[float] = [-6.0, 4.0, -3.0, 6.0, -5.0, 3.0, -7.0]
 const LIFTS: Array[float] = [4.0, -6.0, 6.0, -4.0, 5.0, -7.0, 3.0]
 const BITS: Array[Vector2] = [Vector2(-120, -110), Vector2(130, -120), Vector2(-150, 20), Vector2(160, 30),
@@ -71,6 +74,13 @@ var selected := false:
 		if value != selected:
 			selected = value
 			_t = 0.0
+## The name drawn on the card, in capitals (the database's name, see
+## [method MinigameCatalog.name_of]).
+var title := "MELEDAK":
+	set(value):
+		title = value.to_upper()
+		queue_redraw()
+
 ## Darkened, as the picker shows cards that are not picked.
 var dimmed := false:
 	set(value):
@@ -209,13 +219,15 @@ func _draw_logo(p: float) -> void:
 
 func _draw_title(w: float, p: float) -> void:
 	var font := MeledakLook.bungee()
+	var letters := title.split("")
 	var fs := TITLE_SIZE
-	var widths: Array[float] = []
-	var total := 0.0
-	for l in LETTERS:
-		var lw := font.get_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 2.0
-		widths.append(lw)
-		total += lw
+	var widths := _letter_widths(font, letters, fs)
+	var total := _sum(widths)
+	var room := w - 14.0 - 26.0 - TITLE_LEFT
+	if total > room and total > 0.0:
+		fs = maxi(1, floori(fs * room / total))
+		widths = _letter_widths(font, letters, fs)
+		total = _sum(widths)
 	# Right 14 px, middle of the tile, turned 3 degrees and leaned 4.
 	var turn := 3.0
 	var scale := 1.0
@@ -237,9 +249,11 @@ func _draw_title(w: float, p: float) -> void:
 	(material as ShaderMaterial).set_shader_parameter("cap", cap)
 	for layer in 3:
 		var x := -total * 0.5
-		for i in LETTERS.size():
+		for i in letters.size():
 			var sgn := bob if i % 2 == 0 else -bob
-			var letter := Transform2D(deg_to_rad(TURNS[i] * sgn), Vector2(x + widths[i] * 0.5, LIFTS[i] * sgn + cap * 0.5))
+			var turn_i := TURNS[i % TURNS.size()]
+			var lift_i := LIFTS[i % LIFTS.size()]
+			var letter := Transform2D(deg_to_rad(turn_i * sgn), Vector2(x + widths[i] * 0.5, lift_i * sgn + cap * 0.5))
 			var t := Transform2D(0.0, Vector2(k, k), 0.0, Vector2.ZERO) * title * letter
 			draw_set_transform_matrix(t)
 			var base := Vector2(-widths[i] * 0.5 + 1.0, 0.0)
@@ -247,15 +261,29 @@ func _draw_title(w: float, p: float) -> void:
 				0:
 					for o: Vector2 in [Vector2(20, 20), Vector2(15, 15), Vector2(10, 10), Vector2(5, 5)]:
 						var c := DARK if o.x == 20 else (RED_DARK if o.x == 15 else RED)
-						draw_string_outline(font, base + o, LETTERS[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 22, c)
-						draw_string(font, base + o, LETTERS[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, c)
-					draw_string_outline(font, base, LETTERS[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 22, DARK)
+						draw_string_outline(font, base + o, letters[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 22, c)
+						draw_string(font, base + o, letters[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, c)
+					draw_string_outline(font, base, letters[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 22, DARK)
 				1:
-					draw_string_outline(font, base, LETTERS[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 8, Color.WHITE)
+					draw_string_outline(font, base, letters[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 8, Color.WHITE)
 				2:
-					draw_string(font, base, LETTERS[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, MARK)
+					draw_string(font, base, letters[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, MARK)
 			x += widths[i]
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(k, k))
+
+
+static func _letter_widths(font: Font, letters: PackedStringArray, fs: int) -> Array[float]:
+	var out: Array[float] = []
+	for l in letters:
+		out.append(font.get_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 2.0)
+	return out
+
+
+static func _sum(values: Array[float]) -> float:
+	var total := 0.0
+	for v in values:
+		total += v
+	return total
 
 
 ## Draws [param tex] (300 px art) centred on [param t]'s origin.

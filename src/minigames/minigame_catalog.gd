@@ -1,12 +1,14 @@
 ## The minigames, in "Pilih minigame" order. Values live in
-## res://assets/data/minigames.tres; names are translation keys
-## MG_<ID> in res://assets/data/menu_strings.csv. The ids match the
-## database's minigames table (scores are filed under them).
+## res://assets/data/minigames.tres. The ids match the database's minigames
+## table (scores are filed under them); the shown name comes from that table
+## through [member name_lookup], else from the translation key MG_<ID> in
+## res://assets/data/menu_strings.csv.
 ##
 ## Example:
 ##   var catalog: MinigameCatalog = load(MinigameCatalog.DEFAULT_PATH)
+##   catalog.name_lookup = intro_texts.name_for
 ##   for i in catalog.count():
-##       print(tr(MinigameCatalog.name_key(catalog.ids[i])))
+##       print(catalog.name_of(catalog.ids[i]))
 class_name MinigameCatalog
 extends Resource
 
@@ -32,6 +34,10 @@ const LIVE_ART_IDS: Array[String] = ["meledak"]
 @export var art_paths: PackedStringArray = PackedStringArray()
 
 const DIM_SUFFIX := "_dim.png"
+
+## The database's names: (id, locale) -> name, "" when it has none (see
+## [method MinigameIntroTexts.name_for]). Unset: translations only.
+var name_lookup: Callable
 
 var _art_cache: Dictionary = {}
 
@@ -105,6 +111,17 @@ func _art_texture(index: int, dim: bool) -> Texture2D:
 ## Whether [param id] gets the "Baru!" tag.
 func is_new(id: String) -> bool:
 	return new_ids.has(id)
+
+
+## The name of minigame [param id] in the current language: the database's
+## when [member name_lookup] has one, else the translation of
+## [method name_key].
+func name_of(id: String) -> String:
+	if name_lookup.is_valid():
+		var from_db: String = name_lookup.call(id, TranslationServer.get_locale())
+		if not from_db.is_empty():
+			return from_db
+	return TranslationServer.translate(name_key(id))
 
 
 ## The translation key of a minigame's name ("balap_karung" -> MG_BALAP_KARUNG).

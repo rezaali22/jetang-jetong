@@ -101,7 +101,7 @@ var round_config: MinigameRoundConfig
 ## The title intro and Get Ready; loaded from
 ## [constant MinigameIntroConfig.DEFAULT_PATH] when unset.
 var intro_config: MinigameIntroConfig
-## The minigames' short descriptions for the intro (database, kept on the phone).
+## The minigames' names and short intro descriptions (database, kept on the phone).
 var intro_texts: MinigameIntroTexts
 ## CEKIH's numbers, sounds and pictures; loaded from
 ## [constant CekihConfig.DEFAULT_PATH] when unset.
@@ -196,6 +196,7 @@ func _ready() -> void:
 		intro_texts = MinigameIntroTexts.from_config(get_tree(), load(AccountScreen.DEFAULT_CONFIG))
 		# In the background: the copy saved last time is used until it answers.
 		intro_texts.fetch_all()
+	catalog.name_lookup = intro_texts.name_for
 	if cekih_config == null:
 		cekih_config = load(CekihConfig.DEFAULT_PATH)
 	if meledak_config == null:
@@ -583,7 +584,7 @@ func _on_minigame_chosen(id: String) -> void:
 ## The title intro brings its own sound and cuts in hard, as in the artifact.
 func _open_title_intro(id: String, look: MinigameIntroConfig.Look) -> void:
 	var description := intro_texts.text_for(id, TranslationServer.get_locale()) if intro_texts else ""
-	_title_intro = MinigameTitleIntro.new(intro_config, tr(MinigameCatalog.name_key(id)), look, description)
+	_title_intro = MinigameTitleIntro.new(intro_config, catalog.name_of(id), look, description)
 	_title_intro.finished.connect(func() -> void:
 		if id == MeledakView.MINIGAME_ID:
 			_open_tutorial(id)

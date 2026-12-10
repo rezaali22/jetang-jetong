@@ -68,7 +68,7 @@ func _init(p_catalog: MinigameCatalog, p_config: MinigameRoundConfig, p_minigame
 	tap_round = TapRound.new(_config, _config.bot_rate(bots, _bot.difficulty) if _bot else 0.0)
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	var stage := PlayUi.make_stage(self)
-	var header := MenuHeader.new(MinigameCatalog.name_key(minigame_id), chip_text)
+	var header := MenuHeader.new(_catalog.name_of(minigame_id), chip_text)
 	header.position = Vector2(40, 26)
 	header.size = Vector2(CARD_SIZE.x, PlayUi.TAP)
 	header.back_pressed.connect(handle_back)
@@ -186,6 +186,7 @@ func _build_intro() -> VBoxContainer:
 	col.add_theme_constant_override("separation", 18)
 	var i := _catalog.ids.find(minigame_id)
 	var tile := MinigameSelectView.Tile.new(minigame_id, _catalog.color_of(maxi(i, 0)), _catalog.shape_of(maxi(i, 0)), _catalog.art_of(maxi(i, 0)))
+	tile.name_of = _catalog.name_of
 	tile.custom_minimum_size = Vector2(560, 116)
 	tile.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	tile.focus_mode = Control.FOCUS_NONE
