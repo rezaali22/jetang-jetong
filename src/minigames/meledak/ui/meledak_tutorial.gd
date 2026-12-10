@@ -1,12 +1,13 @@
 ## MELEDAK's how-to-play card, shown between the title intro and Get
 ## Ready for [member MeledakConfig.tutorial_seconds] so there is time to
-## read it: the prototype's instruction card (the rule, the D-pad "Gerak"
+## read it: the prototype's instruction card (the rule, the joystick "Gerak"
 ## and the red button "Pasang dinamit" with their keys, and the respawn /
 ## own-dynamite note) on its purple sunburst, with a bar running down the
-## time. Like Get Ready, taps do nothing; Back leaves.
+## time. Like Get Ready, taps do nothing; Back leaves. Main Sendiri has its
+## own rule and note (blow up ghosts, don't let one touch you).
 ##
 ## Example:
-##   var card := MeledakTutorial.new(config)
+##   var card := MeledakTutorial.new(config, true)
 ##   card.finished.connect(_open_get_ready)
 ##   card.back.connect(_leave_pre_round)
 ##   add_child(card)
@@ -29,6 +30,8 @@ const CARD_IN_DELAY := 0.35
 const CARD_IN_SECONDS := 0.45
 
 var config: MeledakConfig
+## Main Sendiri's wording (ghosts) rather than Lawan Bot's.
+var solo := false
 ## Stays until Back, with no time limit (dev screenshots).
 var hold := false
 
@@ -40,8 +43,10 @@ var _pad: Texture2D
 var _button: Texture2D
 
 
-func _init(p_config: MeledakConfig) -> void:
+## [param p_solo]: Main Sendiri (ghosts) rather than Lawan Bot.
+func _init(p_config: MeledakConfig, p_solo: bool = false) -> void:
 	config = p_config
+	solo = p_solo
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	focus_mode = Control.FOCUS_ALL
@@ -143,7 +148,7 @@ class _Card extends Control:
 		draw_style_box(sb, r)
 		var baloo := MeledakLook.baloo(800)
 		var sans := MeledakLook.open_sans(700)
-		_centered(baloo, owner_view.tr("MELEDAK_RULE"), 30, RULE, Rect2(0, 26, size.x, 34))
+		_centered(baloo, owner_view.tr("MELEDAK_RULE_SOLO" if owner_view.solo else "MELEDAK_RULE"), 30, RULE, Rect2(0, 26, size.x, 34))
 		for i in 2:
 			var col := Rect2(40.0 + i * (size.x - 80.0 - 330.0), 92, 330, 210)
 			var tex := owner_view._pad if i == 0 else owner_view._button
@@ -152,7 +157,7 @@ class _Card extends Control:
 			_centered(baloo, owner_view.tr("MELEDAK_MOVE" if i == 0 else "MELEDAK_DROP"), 26, MeledakLook.INK, Rect2(col.position.x, col.position.y + h + 8, col.size.x, 30))
 			_centered(sans, owner_view.tr("MELEDAK_MOVE_KEYS" if i == 0 else "MELEDAK_DROP_KEYS"), 14, MeledakLook.MUTED, Rect2(col.position.x, col.position.y + h + 40, col.size.x, 18))
 		# The tip under the card, and the time left as a bar along its foot.
-		_centered(sans, owner_view.tr("MELEDAK_TIP"), 17, TIP, Rect2(-100, size.y + 32, size.x + 200, 22))
+		_centered(sans, owner_view.tr("MELEDAK_TIP_SOLO" if owner_view.solo else "MELEDAK_TIP"), 17, TIP, Rect2(-100, size.y + 32, size.x + 200, 22))
 		var k := 1.0 - clampf(owner_view._t / owner_view.config.tutorial_seconds, 0.0, 1.0)
 		var bar := Rect2(26, size.y - 16, size.x - 52, 6)
 		draw_rect(bar, Color(MeledakLook.INK, 0.12))

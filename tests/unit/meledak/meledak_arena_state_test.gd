@@ -310,19 +310,97 @@ func test_falling_pillar_kills_without_points() -> void:
 	assert_int(s.tile_at(Vector2i(1, 1))).is_equal(MeledakArenaState.Tile.PILLAR)
 
 
-func test_sudden_death_spiral_covers_two_outer_rings() -> void:
+func test_shrink_spiral_covers_three_outer_rings_ring_by_ring() -> void:
 	# Arrange
 	var s := _state(_config())
 
 	# Act
 	var order := s.pillar_order
 
-	# Assert: ring 1 and ring 2 cells minus the pillars already standing.
+	# Assert: rings 1-3 minus the pillars already standing, each ring's end
+	# marked, ring 1 first from its top-left corner.
+	assert_int(s.ring_ends.size()).is_equal(3)
 	assert_object(order[0]).is_equal(Vector2i(1, 1))
+	assert_object(order[s.ring_ends[0]]).is_equal(Vector2i(3, 2))
 	var perimeter1 := 2 * (s.cols - 2) + 2 * (s.rows - 4)
-	var perimeter2 := 2 * (s.cols - 4) + 2 * (s.rows - 6)
-	assert_int(order.size()).is_less(perimeter1 + perimeter2 + 1)
+	assert_int(s.ring_ends[0]).is_equal(perimeter1)
+	assert_int(s.ring_ends[2]).is_equal(order.size())
 	assert_bool(order.has(Vector2i(2, 2))).is_false()
+
+
+func test_arena_shrinks_one_ring_every_interval() -> void:
+	# Arrange
+	var cfg := _config()
+	var s := _state(cfg)
+	var every := ceili(cfg.shrink_every_seconds * 60)
+
+	# Act: just before the first interval
+	_run(s, every - 2)
+
+	# Assert: whole arena, nothing falling
+	assert_int(s.shrink_wave).is_zero()
+	assert_int(s.pillar_next).is_zero()
+
+	# Act: one interval in, plenty of time for ring 1 to close
+	_run(s, every)
+
+	# Assert: ring 1 closed, ring 2 untouched
+	assert_int(s.shrink_wave).is_equal(1)
+	assert_int(s.pillar_next).is_equal(s.ring_ends[0])
+	assert_int(s.tile_at(Vector2i(1, 1))).is_equal(MeledakArenaState.Tile.PILLAR)
+	assert_int(s.tile_at(Vector2i(3, 2))).is_not_equal(MeledakArenaState.Tile.PILLAR)
+	assert_bool(s.upcoming_pillars(4).is_empty()).is_true()
+
+	# Act: past the second interval
+	_run(s, every)
+
+	# Assert
+	assert_int(s.shrink_wave).is_equal(2)
+	assert_int(s.pillar_next).is_equal(s.ring_ends[1])
+
+
+func test_shrink_waves_stop_at_the_ring_cap() -> void:
+	# Arrange: 120 s round, a wave every 20 s, 3 rings
+	var cfg := _config()
+	cfg.shrink_every_seconds = 20.0
+	var s := _state(cfg)
+
+	# Act: 110 s of play
+	_run(s, 110 * 60)
+
+	# Assert
+	assert_int(s.shrink_wave).is_equal(3)
+	assert_int(s.pillar_next).is_equal(s.pillar_order.size())
+
+
+func test_no_shrink_when_interval_is_zero() -> void:
+	# Arrange
+	var cfg := _config()
+	cfg.shrink_every_seconds = 0.0
+	var s := _state(cfg)
+
+	# Act
+	_run(s, 100 * 60)
+
+	# Assert
+	assert_int(s.shrink_wave).is_zero()
+	assert_int(s.pillar_next).is_zero()
+
+
+func test_respawn_avoids_the_closing_ring() -> void:
+	# Arrange: wave 1 started, no pillar down yet
+	var cfg := _config()
+	var s := _state(cfg)
+	s.time_left = cfg.round_seconds - cfg.shrink_every_seconds
+	_run(s, 1)
+	s.kill(0, -1)
+
+	# Act
+	s.respawn(0)
+
+	# Assert: not on any ring 1 tile
+	var at := s.player(0).cell
+	assert_bool(s.pillar_order.slice(0, s.ring_ends[0]).has(at)).is_false()
 
 
 func test_same_seed_same_round() -> void:

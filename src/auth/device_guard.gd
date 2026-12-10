@@ -70,7 +70,9 @@ func _ready() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_RESUMED or what == NOTIFICATION_APPLICATION_FOCUS_IN:
-		check_now()
+		# Deferred: this notification walks the tree, and the request's
+		# HTTPRequest node cannot be added to it until the walk is over.
+		check_now.call_deferred()
 
 
 ## Asks the server now (unless a check ran moments ago, one is under way,

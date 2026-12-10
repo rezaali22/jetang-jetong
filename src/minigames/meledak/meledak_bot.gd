@@ -3,6 +3,8 @@
 ## opponent is in line or a crate is next to it (only with a way out), else
 ## walk to an item, an opponent or a crate, and now and then stand still.
 ## Never steps onto a tile that will be burning when it gets there.
+## Bots play only in Lawan Bot; the level picked there sets
+## [member MeledakArenaState.bot_difficulty].
 ##
 ## Every random choice uses the state's [RandomNumberGenerator], so bots
 ## play the same for the same seed. Difficulty: [member MeledakArenaState.bot_difficulty]
@@ -33,7 +35,7 @@ func decide(p: MeledakArenaState.Player, dt: float) -> Vector2i:
 	var diff := state.bot_difficulty
 	var danger := state.danger()
 	var here := state.key(p.cell)
-	if danger.has(here):
+	if danger.has(here) and danger[here] <= MeledakConfig.pick(cfg.bot_notice_seconds, diff, MeledakArenaState.FAR):
 		p.wait = 0.0
 		return bfs(p, danger, func(c: Vector2i, _n: int) -> bool: return not danger.has(state.key(c)), cfg.bot_flee_steps)
 	if p.wait > 0.0:
@@ -118,9 +120,8 @@ static func danger_map(s: MeledakArenaState, extra_at: Vector2i = Vector2i(-1, -
 				d[s.key(cl.cell)] = 0.0
 	for f: MeledakArenaState.Falling in s.falling:
 		d[s.key(f.cell)] = 0.0
-	if s.sudden_death:
-		for i in range(s.pillar_next, mini(s.pillar_order.size(), s.pillar_next + s.config.pillar_warning_count)):
-			d[s.key(s.pillar_order[i])] = 0.0
+	for c: Vector2i in s.upcoming_pillars(s.config.pillar_warning_count):
+		d[s.key(c)] = 0.0
 	return d
 
 
@@ -182,6 +183,9 @@ func _enemy_in_line(p: MeledakArenaState.Player) -> bool:
 			for q: MeledakArenaState.Player in state.players:
 				if q != p and q.alive and q.invulnerable <= 0.0 and q.tile() == c:
 					return true
+			for g: MeledakArenaState.Ghost in state.ghosts:
+				if g.active() and g.tile() == c:
+					return true
 	return false
 
 
@@ -202,15 +206,20 @@ func _item_mask() -> PackedByteArray:
 	return m
 
 
-## 1 on every tile at most one step from an opponent of [param p] still in play.
+## 1 on every tile at most one step from an opponent of [param p] still in
+## play (a ghost counts: the dev demo lets a bot play Main Sendiri as P1).
 func _foe_mask(p: MeledakArenaState.Player) -> PackedByteArray:
 	var s := state
 	var m := PackedByteArray()
 	m.resize(s.cols * s.rows)
+	var at: Array[Vector2i] = []
 	for q: MeledakArenaState.Player in s.players:
-		if q == p or not q.alive:
-			continue
-		var t := q.tile()
+		if q != p and q.alive:
+			at.append(q.tile())
+	for g: MeledakArenaState.Ghost in s.ghosts:
+		if g.alive:
+			at.append(g.tile())
+	for t in at:
 		if s.in_bounds(t):
 			m[s.key(t)] = 1
 		for d in MeledakArenaState.DIRS:

@@ -3,6 +3,8 @@
 ## ("P1 MENANG!", or "SERI!" in teal), and a card ranking all eight
 ## (number, colour, "P1 · Koboi" / "BOT P2 · Mafia", score) over the
 ## orange "Kembali ke pilih game" button. No play-again: the round ends here.
+## Main Sendiri ([method show_solo]) shows P1's score as the title and, on
+## the card, the ghosts blown up and the times caught.
 ##
 ## The button wakes after [member MeledakConfig.result_tap_lock_seconds],
 ## so a tap meant for the last explosion doesn't skip the results.
@@ -74,16 +76,33 @@ func _init(p_config: MeledakConfig) -> void:
 
 ## Fills the screen from the finished round in [param state] and plays it in.
 func show_ranking(state: MeledakArenaState) -> void:
-	for c in get_children():
-		c.queue_free()
 	var order := state.ranking()
 	var tie := state.is_draw()
-	var stage := PlayUi.make_stage(self)
 	var winner: MeledakArenaState.Player = state.player(order[0])
-	var title_text := tr("MELEDAK_TIE") if tie else tr("MELEDAK_WINS") % _tag(winner)
-	var sub := tr("MELEDAK_TIE_SUB") if tie else tr("MELEDAK_WIN_SUB")
+	var rows: Array[Control] = []
+	for i in order.size():
+		rows.append(_Row.new(i + 1, state.player(order[i]), i == 0 and not tie))
+	_fill(tr("MELEDAK_TIE") if tie else tr("MELEDAK_WINS") % _tag(winner), tie,
+			tr("MELEDAK_TIE_SUB") if tie else tr("MELEDAK_WIN_SUB"), rows)
 
-	var box_h := 26.0 + 21.0 + 20.0 + order.size() * (ROW_H + ROW_GAP) - ROW_GAP + 18.0 + 56.0 + 24.0
+
+## Main Sendiri's end: P1's score big ("SKOR 7"), then how many ghosts it
+## blew up and how often it was caught.
+func show_solo(p: MeledakArenaState.Player) -> void:
+	var rows: Array[Control] = [
+		_StatRow.new(tr("MELEDAK_SOLO_GHOSTS"), p.kills, true),
+		_StatRow.new(tr("MELEDAK_SOLO_CAUGHT"), p.deaths, false),
+	]
+	_fill(tr("MELEDAK_SOLO_SCORE") % p.score, false, tr("MELEDAK_SOLO_SUB"), rows)
+
+
+## The title, then the card with [param sub] and [param rows] over the button.
+func _fill(title_text: String, tie: bool, sub: String, rows: Array[Control]) -> void:
+	for c in get_children():
+		c.queue_free()
+	var stage := PlayUi.make_stage(self)
+
+	var box_h := 26.0 + 21.0 + 20.0 + rows.size() * (ROW_H + ROW_GAP) - ROW_GAP + 18.0 + 56.0 + 24.0
 	var total := TITLE_SIZE + 18.0 + box_h
 	var top := (720.0 - total) * 0.5
 
@@ -121,9 +140,7 @@ func show_ranking(state: MeledakArenaState) -> void:
 	sub_l.size = Vector2(BOX_W - 68, 21)
 	_box.add_child(sub_l)
 	var y := 26.0 + 21.0 + 20.0
-	for i in order.size():
-		var p: MeledakArenaState.Player = state.player(order[i])
-		var row := _Row.new(i + 1, p, i == 0 and not tie)
+	for row in rows:
 		row.position = Vector2(34, y)
 		row.size = Vector2(BOX_W - 68, ROW_H)
 		_box.add_child(row)
@@ -322,3 +339,38 @@ class _Row extends Control:
 		var score := "%02d" % player.score
 		var w := px.get_string_size(score, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
 		draw_string(px, Vector2(size.x - 12 - w, mid + 7), score, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, TEXT)
+
+
+## One Main Sendiri line: [member label] on the left, [member value] on the
+## right (highlighted for the ghosts line).
+class _StatRow extends Control:
+	var label: String
+	var value: int
+	var highlight: bool
+
+	func _init(p_label: String, p_value: int, p_highlight: bool) -> void:
+		label = p_label
+		value = p_value
+		highlight = p_highlight
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var sb := StyleBoxFlat.new()
+		sb.set_corner_radius_all(12)
+		sb.anti_aliasing = true
+		if highlight:
+			sb.bg_color = WIN_ROW
+			sb.set_border_width_all(3)
+			sb.border_color = MeledakLook.YELLOW
+		else:
+			sb.bg_color = Color.WHITE
+			sb.shadow_color = ROW_SHADOW
+			sb.shadow_offset = Vector2(0, 2)
+			sb.shadow_size = 1
+		draw_style_box(sb, Rect2(Vector2.ZERO, size))
+		var mid := size.y * 0.5
+		draw_string(MeledakLook.open_sans(700), Vector2(16, mid + 6), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TEXT)
+		var px := MeledakLook.pixel_font()
+		var v := "%02d" % value
+		var w := px.get_string_size(v, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+		draw_string(px, Vector2(size.x - 12 - w, mid + 7), v, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, TEXT)

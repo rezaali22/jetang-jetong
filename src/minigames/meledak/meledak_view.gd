@@ -6,11 +6,16 @@
 ## [MeledakInput]; the rules run in a [MeledakArenaState], stepped at a
 ## fixed rate ([member MeledakConfig.ticks_per_second]); drawing only reads it.
 ##
+## Two modes: Lawan Bot (P1 against seven bots at the picked level) and
+## Main Sendiri (P1 alone against ghosts, [MeledakGhostActor], scoring for
+## each one blown up).
+##
 ## The 3D draws straight into the screen under this Control (sharpest on a
 ## phone), so the menu hides its pages while MELEDAK is up, as for CEKIH.
 ##
 ## Example:
-##   var view := MeledakView.new(load(MeledakConfig.DEFAULT_PATH))
+##   var view := MeledakView.new(load(MeledakConfig.DEFAULT_PATH))           # Main Sendiri
+##   var vs := MeledakView.new(load(MeledakConfig.DEFAULT_PATH), -1, 2)      # Lawan Bot, Jago
 ##   view.left.connect(_close_round)
 ##   add_child(view)
 ##   view.begin()
@@ -53,6 +58,9 @@ const RESULTS_AFTER := 1.9
 
 var config: MeledakConfig
 var state: MeledakArenaState
+## Lawan Bot's level (index in [member BotConfig.difficulty_ids]), or -1
+## for Main Sendiri.
+var bot_difficulty := -1
 var world: MeledakWorld
 var fx: MeledakFx
 var props: MeledakProps
@@ -66,6 +74,8 @@ var _seed: int
 var _inputs: Array = []
 var _actors: Array[MeledakActor] = []
 var _prev: PackedVector2Array = PackedVector2Array()
+var _ghost_actors: Array[MeledakGhostActor] = []
+var _ghost_prev: PackedVector2Array = PackedVector2Array()
 var _stage: Control
 var _results: MeledakResultView
 var _confirm: PlayConfirm
@@ -90,8 +100,11 @@ var _dead_puffed := {}
 
 
 ## [param round_seed] decides the crates and every random choice (-1: random).
-func _init(p_config: MeledakConfig, round_seed: int = -1) -> void:
+## [param p_bot_difficulty]: Lawan Bot's level (index in
+## [member BotConfig.difficulty_ids]); -1 plays Main Sendiri (ghosts, no bots).
+func _init(p_config: MeledakConfig, round_seed: int = -1, p_bot_difficulty: int = -1) -> void:
 	config = p_config
+	bot_difficulty = p_bot_difficulty
 	_rng.randomize()
 	_seed = round_seed if round_seed >= 0 else _rng.randi()
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -129,15 +142,15 @@ func handle_back() -> bool:
 
 
 ## Dev/screenshots: plays the round on its own (P1 too) up to [param what]
-## and holds there: "play" (a moment into the fighting), "sudden" (sudden
-## death under way), "result" (the winner screen).
+## and holds there: "play" (a moment into the fighting), "sudden" (the
+## first shrink wave under way), "result" (the winner screen).
 func show_demo(what: String) -> void:
 	begin()
 	state.players[LOCAL].is_bot = true
 	var until := config.warmup_seconds + 8.0
 	match what:
 		"sudden":
-			until = config.warmup_seconds + config.round_seconds - config.sudden_death_seconds + 6.0
+			until = config.warmup_seconds + config.shrink_every_seconds + 6.0
 		"result":
 			until = config.warmup_seconds + config.round_seconds + RESULTS_AFTER + 0.5
 	# Only the rules until the last two seconds, which are drawn in full.
@@ -161,7 +174,11 @@ func show_demo(what: String) -> void:
 
 
 func _new_round() -> void:
-	state = MeledakArenaState.new(config, _seed, [true])
+	if bot_difficulty < 0:
+		state = MeledakArenaState.new(config, _seed, [true], config.solo_ghost_count, 1)
+	else:
+		state = MeledakArenaState.new(config, _seed, [true])
+		state.bot_difficulty = bot_difficulty
 	_inputs.resize(state.players.size())
 	_inputs.fill(null)
 	_inputs[LOCAL] = input
@@ -180,6 +197,11 @@ func _new_round() -> void:
 				a.use_body(body, MeledakKoboi.head_height(body, config))
 		_actors.append(a)
 		_prev.append(p.pos)
+	for g: MeledakArenaState.Ghost in state.ghosts:
+		var ga := MeledakGhostActor.new(g.index, config.ghost_rise_seconds)
+		world.add_child(ga)
+		_ghost_actors.append(ga)
+		_ghost_prev.append(g.pos)
 	marks = MeledakMarks.new(world)
 	add_child(marks)
 	_stage = PlayUi.make_stage(self)
@@ -203,7 +225,9 @@ func _new_round() -> void:
 	state.player_killed.connect(_on_killed)
 	state.player_respawned.connect(_on_respawned)
 	state.score_changed.connect(hud.set_score)
-	state.sudden_death_started.connect(_on_sudden_death)
+	state.arena_shrinking.connect(_on_arena_shrinking)
+	state.ghost_killed.connect(_on_ghost_killed)
+	state.ghost_respawned.connect(_on_ghost_respawned)
 	_sync_actors(0.0, 1.0)
 
 
@@ -226,6 +250,8 @@ func _process(delta: float) -> void:
 		_acc -= dt
 		for p: MeledakArenaState.Player in state.players:
 			_prev[p.index] = p.pos
+		for g: MeledakArenaState.Ghost in state.ghosts:
+			_ghost_prev[g.index] = g.pos
 		state.step(_inputs)
 	_countdown()
 	_sync_actors(delta, _acc / dt)
@@ -234,7 +260,7 @@ func _process(delta: float) -> void:
 	marks.warmup = state.phase == MeledakArenaState.Phase.WARMUP
 	marks.step(delta, _clock)
 	hud.seconds_left = state.time_left
-	hud.hot = state.phase == MeledakArenaState.Phase.PLAY and state.time_left <= config.sudden_death_seconds
+	hud.hot = state.phase == MeledakArenaState.Phase.PLAY and state.time_left <= config.hot_timer_seconds
 	hud.step(delta)
 	_dim_controls()
 	_play_beeps(delta)
@@ -269,9 +295,13 @@ func _sync_actors(delta: float, alpha: float) -> void:
 			_dead_puffed[p.index] = true
 			fx.puff(MeledakWorld.tile_point(pos, 14.0 / MeledakFx.PX_HEIGHT), MeledakLook.SMOKE, 6, 14.0)
 	marks.players = shown
+	for g: MeledakArenaState.Ghost in state.ghosts:
+		var from := _ghost_prev[g.index]
+		var pos := from.lerp(g.pos, alpha) if from.distance_to(g.pos) < 1.0 else g.pos
+		_ghost_actors[g.index].sync(g, pos, delta, _clock)
 
 
-## The pad and the button fade while a player stands behind them.
+## The resting stick and the button fade while a player stands behind them.
 func _dim_controls() -> void:
 	var to_stage := _stage.get_global_transform_with_canvas().affine_inverse() * get_global_transform_with_canvas()
 	var pad := false
@@ -307,7 +337,7 @@ func _on_phase(phase: MeledakArenaState.Phase) -> void:
 			_results_in = RESULTS_AFTER
 
 
-func _on_sudden_death() -> void:
+func _on_arena_shrinking(_wave: int) -> void:
 	hud.banner(tr("MELEDAK_SUDDEN_DEATH"), true, SD_BANNER)
 	_tone(330.0, 0.3, 0.0, MeledakTones.Wave.SQUARE, 220.0)
 
@@ -334,12 +364,36 @@ func _on_killed(victim: int, killer: int) -> void:
 	marks.pop(at, KILL_WORDS[_rng.randi() % KILL_WORDS.size()], false)
 	_tone(180.0, 0.25, 0.0, MeledakTones.Wave.SAW, 60.0)
 	var v := [_tag(victim), MeledakLook.PLAYER_COLORS[victim]]
-	if killer < 0:
+	if killer == MeledakArenaState.GHOST:
+		hud.feed([v, [tr("MELEDAK_GHOSTED"), Color.WHITE]])
+	elif killer < 0:
 		hud.feed([v, [tr("MELEDAK_CRUSHED"), Color.WHITE]])
 	elif killer == victim:
 		hud.feed([v, [tr("MELEDAK_SELF"), Color.WHITE]])
 	else:
 		hud.feed([[_tag(killer), MeledakLook.PLAYER_COLORS[killer]], ["→", Color.WHITE], v])
+
+
+func _on_ghost_killed(index: int, killer: int) -> void:
+	world.shake = maxf(world.shake, SHAKE_KILL)
+	var g := state.ghost(index)
+	var feet := MeledakWorld.tile_point(g.pos)
+	fx.puff(MeledakWorld.tile_point(g.pos, 20.0 / MeledakFx.PX_HEIGHT), MeledakLook.GHOST_COLORS[index % MeledakLook.GHOST_COLORS.size()], 8, 16.0)
+	var at := world.screen_point(feet) - Vector2(0, 58)
+	marks.pop(at, KILL_WORDS[_rng.randi() % KILL_WORDS.size()], false)
+	_tone(660.0, 0.18, 0.0, MeledakTones.Wave.SQUARE, 1320.0)
+	var ghost := [tr("MELEDAK_GHOST"), MeledakLook.GHOST_FEED]
+	if killer >= 0:
+		marks.pop(at - Vector2(0, 34), "+%d" % config.ghost_points, true, MeledakLook.YELLOW_LIGHT)
+		hud.feed([[_tag(killer), MeledakLook.PLAYER_COLORS[killer]], ["→", Color.WHITE], ghost])
+	else:
+		hud.feed([ghost, [tr("MELEDAK_CRUSHED"), Color.WHITE]])
+
+
+func _on_ghost_respawned(index: int) -> void:
+	var g := state.ghost(index)
+	_ghost_prev[index] = g.pos
+	fx.puff(MeledakWorld.tile_point(g.pos), RESPAWN_PUFF, 5)
 
 
 func _on_respawned(index: int) -> void:
@@ -379,10 +433,13 @@ func _show_results() -> void:
 	_results = MeledakResultView.new(config)
 	_results.back_pressed.connect(_leave)
 	add_child(_results)
-	_results.show_ranking(state)
+	if state.is_solo():
+		_results.show_solo(state.player(LOCAL))
+	else:
+		_results.show_ranking(state)
 	touch.visible = false
 	var order := state.ranking()
-	var won := not state.is_draw() and order[0] == LOCAL
+	var won := state.is_solo() or (not state.is_draw() and order[0] == LOCAL)
 	if not won and config.lose_sound:
 		_sting.play()
 		_sting.finished.connect(_jingle.play, CONNECT_ONE_SHOT)
@@ -480,7 +537,8 @@ func _notification(what: int) -> void:
 			touch.reset()
 		input.held = Vector2i.ZERO
 	elif what == NOTIFICATION_APPLICATION_PAUSED and _running and not _results:
-		_ask_quit()
+		# Deferred: this notification walks the tree, which refuses add_child.
+		_ask_quit.call_deferred()
 
 
 # --- Leaving -------------------------------------------------------------------------

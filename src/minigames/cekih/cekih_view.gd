@@ -180,8 +180,9 @@ func _process(delta: float) -> void:
 
 func _notification(what: int) -> void:
 	# Leaving the app mid-round pauses it, and asks on the way back.
+	# Deferred: this notification walks the tree, which refuses add_child.
 	if what == NOTIFICATION_APPLICATION_PAUSED and server and server.phase == CekihServer.Phase.PLAY:
-		_ask_quit()
+		_ask_quit.call_deferred()
 
 
 ## One frame: the server first, then our clock-driven bits.

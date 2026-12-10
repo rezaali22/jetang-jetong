@@ -38,6 +38,11 @@ const PLAYER_COLORS: Array[Color] = [Color("e23b3b"), Color("3d7bff"), Color("2e
 ## The character per player index (names, the same in both languages).
 const CHARACTER_NAMES: Array[String] = ["Koboi", "Mafia", "Futuris", "Bang Distorsi", "Kepang",
 	"Pak Kumis", "Kutu Buku", "Kuncir"]
+## Main Sendiri's ghosts (pastel sheets, one tint per ghost, cycling).
+const GHOST_COLORS: Array[Color] = [Color("cdb8ff"), Color("9ff0d4"), Color("ffc4a8"), Color("a9d8ff")]
+## The ghosts' name in the kill feed's colour.
+const GHOST_FEED := Color("cdb8ff")
+const GHOST_CHEEK := Color("ff9ec4")
 
 const BRICK := Color("a3482a")
 const BRICK_ALT := Color("8e3b22")

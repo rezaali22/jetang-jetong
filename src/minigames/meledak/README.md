@@ -1,7 +1,25 @@
 # MELEDAK
 
-An 8-player dynamite arena: P1 is a person, P2–P8 are bots. Whoever catches
-the most opponents in 2 minutes wins. The approved prototype is the claude.ai
+A dynamite arena with two modes, picked by how the player got there:
+
+- **Lawan Bot:** P1 against seven bots (P2–P8), all at the level picked on
+  the Lawan Bot screen (Santai, Sedang, Jago; Sedang is the prototype).
+  Whoever catches the most opponents in 2 minutes wins.
+- **Main Sendiri:** P1 alone with four ghosts (no bots). Ghosts wander and
+  chase but never drop dynamite. A ghost caught in P1's blast is +1 and comes
+  back at a corner 3 s later (any free tile once the corners have closed), rising (harmless while it blinks). A ghost
+  touching P1 catches it: −1 (never below 0), back in 2.5 s. The arena has
+  fewer crates (`solo_crate_chance`), so the ghosts have corridors. The end
+  screen shows the score, the ghosts blown up and the times caught.
+
+**Both modes: the arena shrinks.** Every 30 s (`shrink_every_seconds`) the
+next outer ring fills with pillars, spiralling in from its top-left corner:
+ring 1 at 1:30 left, ring 2 at 1:00, ring 3 at 0:30 (`shrink_rings`), each
+with the "AWAS, PROYEK DITUTUP!" banner. A pillar landing on someone catches
+them (no points). Nobody respawns on a ring tile still waiting for its
+pillar. The timer burns red for the last 30 s (`hot_timer_seconds`).
+
+The approved prototype is the claude.ai
 artifact "Meledak – Jetang Jetong" (`QGTs2bTwXsmKbfzXwrcE8c`). Its rules,
 numbers and look are the source of truth.
 
@@ -12,12 +30,13 @@ numbers and look are the source of truth.
 | `meledak_config.gd` + `assets/data/meledak_config.tres` | Every balance value, sound and the Koboi model |
 | `meledak_arena_state.gd` | The rules as plain data with signals, at a fixed 60 ticks/s with a seeded RNG (no nodes) |
 | `meledak_input.gd` | Per-player input struct (direction + drop) |
-| `meledak_bot.gd` | Bot brain: danger map, escape, crate hunting, chasing |
+| `meledak_bot.gd` | Bot brain: danger map, escape, crate hunting, chasing; per-level numbers in the config's Bots group |
+| `meledak_ghost_brain.gd` | Main Sendiri ghosts: dodge (sometimes), chase P1, else wander without turning back |
 | `meledak_view.gd` | Runs a round: fixed-step loop, 3D world, audio, HUD, results |
-| `view/` | 3D: arena (`meledak_world`), players (`meledak_actor`), fire and particles (`meledak_fx`), dynamite, items, crates and pillars (`meledak_props`), P1's Koboi (`meledak_koboi`, `meledak_run_modifier`) |
-| `ui/` | 2D: HUD, D-pad and button, name plates, how-to-play card, winner screen, the picker's live tile, colours and fonts |
+| `view/` | 3D: arena (`meledak_world`), players (`meledak_actor`), ghosts (`meledak_ghost_actor`), fire and particles (`meledak_fx`), dynamite, items, crates and pillars (`meledak_props`), P1's Koboi (`meledak_koboi`, `meledak_run_modifier`) |
+| `ui/` | 2D: HUD, fixed joystick and button, name plates, how-to-play card, winner screen, the picker's live tile, colours and fonts |
 
-Tests: `tests/unit/meledak/meledak_arena_state_test.gd`.
+Tests: `tests/unit/meledak/meledak_arena_state_test.gd`, `tests/unit/meledak/meledak_ghosts_test.gd`.
 
 ## Running
 
@@ -32,11 +51,14 @@ Tests: `tests/unit/meledak/meledak_arena_state_test.gd`.
 
   | `--menu-view=` | Shows |
   |---|---|
-  | `meledak` | A live round from the start (you play P1) |
-  | `meledak-play` | 8 s into a round, bots playing P1 too |
-  | `meledak-sudden` | Sudden death (pillars falling) |
-  | `meledak-result` | The winner screen |
+  | `meledak` | A live Main Sendiri round from the start (you play P1 against ghosts) |
+  | `meledak-play` | 8 s into a round, a bot playing P1 too |
+  | `meledak-sudden` | The first shrink wave (pillars falling on ring 1) |
+  | `meledak-result` | The end screen (Main Sendiri: the score) |
   | `meledak-how` | The how-to-play card |
+
+  Add `--menu-bot=santai|sedang|jago` to any of these for Lawan Bot at that
+  level (seven bots, the winner screen, Lawan Bot's wording on the card).
   | `pick --menu-pick=meledak` | The picker with the MELEDAK tile selected |
 
   Add `--menu-seed=N` for a repeatable arena.

@@ -11,8 +11,15 @@
 ## Players are indices 0..n-1 (index 0 is P1). Humans are driven by a
 ## [MeledakInput] each; bots by [MeledakBot].
 ##
+## Two ways to play: Lawan Bot (P1 plus bots, at [member bot_difficulty]),
+## and Main Sendiri: P1 alone with [member ghosts] ([Ghost], moved by
+## [MeledakGhostBrain]) that never drop dynamite. A ghost caught in a blast
+## scores [member MeledakConfig.ghost_points] for the stick's owner and
+## comes back; a ghost touching a player catches it ([constant GHOST]).
+##
 ## Example:
 ##   var state := MeledakArenaState.new(cfg, seed, [true, false, false])
+##   var solo := MeledakArenaState.new(cfg, seed, [true], cfg.solo_ghost_count, 1)
 ##   state.exploded.connect(func(cells, owner, center): print(cells.size()))
 ##   var inputs := [MeledakInput.new(), null, null]
 ##   for i in 60:
@@ -28,6 +35,8 @@ enum Item { FIRE, BOMB, SHOE }
 const DIRS: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.DOWN, Vector2i.UP]
 ## The prototype counts any key under this as "nothing there".
 const FAR := 99.0
+## The "killer" when a ghost catches a player (a pillar is -1).
+const GHOST := -2
 
 ## The phase changed (WARMUP -> PLAY at GO!, PLAY -> DONE at TIME UP!).
 signal phase_changed(phase: Phase)
@@ -49,9 +58,15 @@ signal item_picked(index: int, item: ItemDrop)
 signal item_burnt(item: ItemDrop)
 ## A caught player lost one power-up, dropped as [param item].
 signal item_dropped(index: int, item: ItemDrop)
-signal sudden_death_started
+## Shrink wave [param wave] (1 = the outermost ring) started closing.
+signal arena_shrinking(wave: int)
 signal pillar_falling(cell: Vector2i)
 signal pillar_landed(cell: Vector2i)
+## Ghost [param ghost] was blown up by player [param killer]'s dynamite
+## (-1: a pillar landed on it, no points).
+signal ghost_killed(ghost: int, killer: int)
+## Ghost [param ghost] is back, rising out of the floor.
+signal ghost_respawned(ghost: int)
 
 
 ## A player in the arena.
@@ -95,6 +110,49 @@ class Player:
 	## The tile under the player's middle.
 	func tile() -> Vector2i:
 		return Vector2i(floori(pos.x), floori(pos.y))
+
+
+## A Main Sendiri ghost: walks the grid like a player (no dynamite), at
+## [member MeledakConfig.ghost_speed].
+class Ghost:
+	var index: int
+	var cell: Vector2i
+	var target: Vector2i
+	## Position in tiles (tile centres are at +0.5).
+	var pos: Vector2
+	var moving := false
+	var dir := Vector2i.DOWN
+	var speed: float
+	## Chance at each tile to head for a player rather than wander.
+	var chase: float
+	var alive := true
+	## Seconds since blown up (while not alive).
+	var dead_time := 0.0
+	## Rising out of the floor: harmless and fireproof while above 0.
+	var rising := 0.0
+	## Distance walked (drives the bob).
+	var walked := 0.0
+
+	func _init(i: int, spawn: Vector2i, cfg: MeledakConfig) -> void:
+		index = i
+		speed = cfg.ghost_speed
+		chase = MeledakConfig.pick(cfg.ghost_chase_chance, i % maxi(1, cfg.ghost_chase_chance.size()), 0.5)
+		place(spawn)
+
+	## Puts the ghost on tile [param c], standing.
+	func place(c: Vector2i) -> void:
+		cell = c
+		target = c
+		pos = Vector2(c) + Vector2(0.5, 0.5)
+		moving = false
+
+	## The tile under the ghost's middle.
+	func tile() -> Vector2i:
+		return Vector2i(floori(pos.x), floori(pos.y))
+
+	## Can catch and be caught: here and done rising.
+	func active() -> bool:
+		return alive and rising <= 0.0
 
 
 ## A stick of dynamite.
@@ -170,19 +228,27 @@ var rows: int
 ## [enum Tile] per cell, row-major.
 var grid := PackedByteArray()
 var players: Array = []
+## Main Sendiri's [Ghost]s (empty in Lawan Bot).
+var ghosts: Array = []
 var bombs: Array = []
 var blasts: Array = []
 var items: Array = []
 var breaking: Array = []
 var falling: Array = []
-var sudden_death := false
+## Shrink waves started so far (0: the arena is still whole).
+var shrink_wave := 0
 ## The pillar drop order (outer rings spiralling in), and how far along it is.
 var pillar_order: Array[Vector2i] = []
 var pillar_next := 0
+## Where each ring ends in [member pillar_order]: wave k drops pillars up to
+## ring_ends[k - 1].
+var ring_ends := PackedInt32Array()
 var _pillar_clock := 0.0
 var hitstop := 0.0
+## Index in [member BotConfig.difficulty_ids] the bots play at.
 var bot_difficulty := 1
 var _bot: MeledakBot
+var _ghost_brain: MeledakGhostBrain
 ## Bumped whenever something that changes the danger map or where feet can
 ## go happens (dynamite placed or gone, a tile changing, a pillar starting
 ## to fall); with [member tick] it keys the cached maps, so bots deciding on
@@ -199,19 +265,29 @@ var _crate_near := PackedByteArray()
 ## [param seed] decides the crates and every later random choice.
 ## [param humans]: true for each player index driven by input (the rest are
 ## bots); defaults to P1 human, the rest bots.
-func _init(p_config: MeledakConfig, seed: int, humans: Array = [true]) -> void:
+## [param ghost_count]: Main Sendiri's ghosts (0 in Lawan Bot); with any,
+## the arena uses [member MeledakConfig.solo_crate_chance].
+## [param player_count]: players in the round (-1: [member MeledakConfig.player_count]).
+func _init(p_config: MeledakConfig, seed: int, humans: Array = [true], ghost_count: int = 0, player_count: int = -1) -> void:
 	config = p_config
 	rng.seed = seed
 	cols = config.cols
 	rows = config.rows
 	time_left = config.round_seconds
 	bot_difficulty = config.default_bot_difficulty
-	_generate()
-	pillar_order = _spiral()
-	for i in mini(config.player_count, config.spawns.size()):
+	if ghost_count > 0 and config.ghost_spawns.is_empty():
+		push_warning("MELEDAK: ghost_spawns is empty, so Main Sendiri has no ghosts")
+		ghost_count = 0
+	_generate(config.solo_crate_chance if ghost_count > 0 else config.crate_chance, ghost_count > 0)
+	_build_spiral()
+	var count := config.player_count if player_count < 0 else player_count
+	for i in mini(count, config.spawns.size()):
 		var human: bool = i < humans.size() and humans[i]
 		players.append(Player.new(i, not human, Vector2i(config.spawns[i]), config))
+	for i in ghost_count:
+		ghosts.append(Ghost.new(i, Vector2i(config.ghost_spawns[i % config.ghost_spawns.size()]), config))
 	_bot = MeledakBot.new(self)
+	_ghost_brain = MeledakGhostBrain.new(self)
 	if config.warmup_seconds <= 0.0:
 		_set_phase(Phase.PLAY)
 
@@ -221,6 +297,29 @@ func _init(p_config: MeledakConfig, seed: int, humans: Array = [true]) -> void:
 
 func in_bounds(c: Vector2i) -> bool:
 	return c.x >= 0 and c.y >= 0 and c.x < cols and c.y < rows
+
+
+## The shrink waves the round has reached by now: one per
+## [member MeledakConfig.shrink_every_seconds] of play, at most one per ring.
+func shrink_wave_due() -> int:
+	if config.shrink_every_seconds <= 0.0:
+		return 0
+	var played := config.round_seconds - time_left
+	return mini(floori(played / config.shrink_every_seconds), ring_ends.size())
+
+
+## How far into [member pillar_order] the started waves let pillars fall.
+func pillars_allowed() -> int:
+	return ring_ends[shrink_wave - 1] if shrink_wave > 0 else 0
+
+
+## The next [param n] pillars due to fall in the ring now closing (empty
+## when none is).
+func upcoming_pillars(n: int) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for i in range(pillar_next, mini(pillars_allowed(), pillar_next + n)):
+		out.append(pillar_order[i])
+	return out
 
 
 func tile_at(c: Vector2i) -> Tile:
@@ -268,6 +367,15 @@ func bombs_of(index: int) -> int:
 
 func player(index: int) -> Player:
 	return players[index]
+
+
+func ghost(index: int) -> Ghost:
+	return ghosts[index]
+
+
+## True in Main Sendiri (ghosts instead of bots).
+func is_solo() -> bool:
+	return not ghosts.is_empty()
 
 
 ## A key for (c, r) in dictionaries.
@@ -406,12 +514,16 @@ func step(inputs: Array) -> void:
 			time_left = 0.0
 			_set_phase(Phase.DONE)
 			return
-		if time_left <= config.sudden_death_seconds and not sudden_death:
-			sudden_death = true
-			sudden_death_started.emit()
-		if sudden_death:
+		var due := shrink_wave_due()
+		if due > shrink_wave:
+			shrink_wave = due
+			arena_shrinking.emit(due)
+		var allowed := pillars_allowed()
+		if pillar_next >= allowed:
+			_pillar_clock = 0.0
+		else:
 			_pillar_clock += dt
-			while _pillar_clock >= config.pillar_interval_seconds and pillar_next < pillar_order.size():
+			while _pillar_clock >= config.pillar_interval_seconds and pillar_next < allowed:
 				_pillar_clock -= config.pillar_interval_seconds
 				var f := Falling.new()
 				f.cell = pillar_order[pillar_next]
@@ -435,6 +547,9 @@ func step(inputs: Array) -> void:
 	for p: Player in players:
 		var inp: MeledakInput = inputs[p.index] if p.index < inputs.size() else null
 		_step_player(p, inp, dt)
+	for g: Ghost in ghosts:
+		_step_ghost(g, dt)
+	_ghost_touches()
 
 
 func _set_phase(p: Phase) -> void:
@@ -500,6 +615,9 @@ func _step_blasts(dt: float) -> void:
 			for p: Player in players:
 				if p.alive and p.tile() == cl.cell:
 					kill(p.index, blast.owner)
+			for g: Ghost in ghosts:
+				if g.active() and g.tile() == cl.cell:
+					kill_ghost(g.index, blast.owner)
 		if blast.age > config.blast_seconds:
 			blasts.erase(blast)
 
@@ -540,11 +658,17 @@ func _step_falling(dt: float) -> void:
 			if p.alive and p.tile() == f.cell:
 				p.invulnerable = 0.0
 				kill(p.index, -1)
+		for g: Ghost in ghosts:
+			if g.alive and g.tile() == f.cell:
+				g.rising = 0.0
+				kill_ghost(g.index, -1)
 		pillar_landed.emit(f.cell)
 
 
-## Catches player [param victim]. [param killer]: the dynamite's owner, or -1
-## (a pillar: no points to anyone). Ignored while it blinks after respawning.
+## Catches player [param victim]. [param killer]: the dynamite's owner, -1
+## (a pillar: no points to anyone) or [constant GHOST] (costs the victim
+## [member MeledakConfig.ghost_catch_penalty]). Ignored while it blinks
+## after respawning.
 func kill(victim: int, killer: int) -> void:
 	var v: Player = players[victim]
 	if not v.alive or v.invulnerable > 0.0:
@@ -563,8 +687,66 @@ func kill(victim: int, killer: int) -> void:
 	elif killer == victim and v.score > 0:
 		v.score = maxi(0, v.score - config.self_kill_penalty)
 		score_changed.emit(victim, v.score)
+	elif killer == GHOST and v.score > 0:
+		v.score = maxi(0, v.score - config.ghost_catch_penalty)
+		score_changed.emit(victim, v.score)
 	player_killed.emit(victim, killer)
 	_drop_power_up(v)
+
+
+## Blows up ghost [param index]. [param killer]: the dynamite's owner (scores
+## [member MeledakConfig.ghost_points]), or -1 (a pillar: no points).
+## Ignored while it rises or is gone.
+func kill_ghost(index: int, killer: int) -> void:
+	var g: Ghost = ghosts[index]
+	if not g.active():
+		return
+	g.alive = false
+	g.dead_time = 0.0
+	g.moving = false
+	g.target = g.cell
+	hitstop = config.hitstop_seconds
+	if killer >= 0 and killer < players.size():
+		var k: Player = players[killer]
+		k.score += config.ghost_points
+		k.kills += 1
+		score_changed.emit(killer, k.score)
+	ghost_killed.emit(index, killer)
+
+
+## Ghost [param index] back on the ghost spawn farthest from the players
+## (free and out of the fire), rising; on any free tile once the shrinking
+## arena has closed the spawns. Returns false when none is free yet.
+func respawn_ghost(index: int) -> bool:
+	var g: Ghost = ghosts[index]
+	var danger := _respawn_danger()
+	var cand: Array[Vector2i] = []
+	for s in config.ghost_spawns:
+		var c := Vector2i(s)
+		if walkable(c) and not danger.has(key(c)):
+			cand.append(c)
+	if cand.is_empty() and shrink_wave > 0:
+		for r in range(1, rows - 1):
+			for c in range(1, cols - 1):
+				var t := Vector2i(c, r)
+				if walkable(t) and not danger.has(key(t)):
+					cand.append(t)
+	if cand.is_empty():
+		return false
+	var far := {}
+	for c in cand:
+		var best := FAR
+		for q: Player in players:
+			if q.alive:
+				best = minf(best, absf(q.pos.x - c.x) + absf(q.pos.y - c.y))
+		far[c] = best
+	cand.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return far[a] > far[b])
+	g.place(cand[rng.randi_range(0, mini(2, cand.size()) - 1)])
+	g.alive = true
+	g.dead_time = 0.0
+	g.rising = config.ghost_rise_seconds
+	ghost_respawned.emit(index)
+	return true
 
 
 ## A caught player loses one power-up it has (picked at random), dropped
@@ -606,11 +788,20 @@ func _drop_power_up(v: Player) -> void:
 	item_dropped.emit(v.index, it)
 
 
+## [method danger] plus every tile of the ring now closing that is still
+## waiting for its pillar, so nobody comes back where one will land.
+func _respawn_danger() -> Dictionary:
+	var d := danger().duplicate()
+	for i in range(pillar_next, pillars_allowed()):
+		d[key(pillar_order[i])] = 0.0
+	return d
+
+
 ## Back in the arena: a free, safe spawn far from the others (a human
 ## prefers rows the HUD doesn't cover); anywhere free when all spawns are taken.
 func respawn(index: int) -> void:
 	var p: Player = players[index]
-	var danger := danger()
+	var danger := _respawn_danger()
 	var cand: Array[Vector2i] = []
 	for s in config.spawns:
 		var c := Vector2i(s)
@@ -636,6 +827,9 @@ func respawn(index: int) -> void:
 		for q: Player in players:
 			if q != p and q.alive:
 				best = minf(best, absf(q.pos.x - c.x) + absf(q.pos.y - c.y))
+		for g: Ghost in ghosts:
+			if g.alive:
+				best = minf(best, absf(g.pos.x - c.x) + absf(g.pos.y - c.y))
 		far[c] = best
 	cand.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return far[a] > far[b])
 	var at: Vector2i = cand[rng.randi_range(0, mini(3, cand.size()) - 1)]
@@ -662,6 +856,8 @@ func _step_player(p: Player, inp: MeledakInput, dt: float) -> void:
 		var t := p.target
 		p.target = p.cell
 		p.cell = t
+	if not p.is_bot and inp:
+		_late_turn(p, inp.held)
 	var dist := p.speed * dt
 	for k in 3:
 		if dist <= 0.0:
@@ -675,12 +871,16 @@ func _step_player(p: Player, inp: MeledakInput, dt: float) -> void:
 			if d == Vector2i.ZERO:
 				break
 			p.facing = d
+			var go := d
 			if not walkable(p.cell + d):
-				break
-			p.target = p.cell + d
+				go = Vector2i.ZERO if p.is_bot else lane_slide(p, d)
+				if go == Vector2i.ZERO:
+					break
+				p.facing = go
+			p.target = p.cell + go
 			p.moving = true
-			p.dir = d
-			if inp and inp.held == Vector2i.ZERO and inp.buffered == d:
+			p.dir = go
+			if inp and inp.held == Vector2i.ZERO and inp.buffered == go:
 				inp.buffered = Vector2i.ZERO
 		if not p.is_bot and inp and inp.held == -p.dir and p.moving:
 			var t2 := p.target
@@ -716,13 +916,116 @@ func _step_player(p: Player, inp: MeledakInput, dt: float) -> void:
 		item_picked.emit(p.index, it)
 
 
+## Where player [param p] steps when [param d] is blocked: toward the
+## nearest tile at most [member MeledakConfig.lane_assist_tiles] to the side,
+## along clear floor, from which [param d] is open. On a tie it keeps going
+## the way it was walking, or does not move. Zero when no lane is near.
+func lane_slide(p: Player, d: Vector2i) -> Vector2i:
+	var across := Vector2i(d.y, d.x)
+	var best := Vector2i.ZERO
+	var best_n := config.lane_assist_tiles + 1
+	var tie := false
+	for side: Vector2i in [across, -across]:
+		for n in range(1, config.lane_assist_tiles + 1):
+			var c := p.cell + side * n
+			if not walkable(c):
+				break
+			if walkable(c + d):
+				if n < best_n:
+					best = side
+					best_n = n
+					tie = false
+				elif n == best_n:
+					tie = true
+				break
+	if tie:
+		return p.dir if p.dir == across or p.dir == -across else Vector2i.ZERO
+	return best
+
+
+## A turn toward [param want] pressed just after leaving a crossing (within
+## [member MeledakConfig.late_turn_tiles]) sends the player back to it, when
+## the lane is open there but not at the tile ahead.
+func _late_turn(p: Player, want: Vector2i) -> void:
+	if not p.moving or want == Vector2i.ZERO or want == p.dir or want == -p.dir:
+		return
+	var from := Vector2(p.cell) + Vector2(0.5, 0.5)
+	var past := absf(p.pos.x - from.x) + absf(p.pos.y - from.y)
+	if past > config.late_turn_tiles:
+		return
+	if not walkable(p.cell + want) or walkable(p.target + want):
+		return
+	var t := p.target
+	p.target = p.cell
+	p.cell = t
+	p.dir = -p.dir
+	p.facing = want
+
+
+## Ghosts wait out the 3-2-1, then walk tile to tile like players; a
+## blown-up one comes back after [member MeledakConfig.ghost_respawn_seconds].
+func _step_ghost(g: Ghost, dt: float) -> void:
+	if not g.alive:
+		g.dead_time += dt
+		if g.dead_time >= config.ghost_respawn_seconds:
+			respawn_ghost(g.index)
+		return
+	if g.rising > 0.0:
+		g.rising -= dt
+	if phase != Phase.PLAY:
+		return
+	# A pillar landed on the tile ahead: turn back.
+	if g.moving and tile_at(g.target) != Tile.EMPTY:
+		var t := g.target
+		g.target = g.cell
+		g.cell = t
+	var dist := g.speed * dt
+	for k in 3:
+		if dist <= 0.0:
+			break
+		if not g.moving:
+			var d := _ghost_brain.decide(g)
+			if d == Vector2i.ZERO or not walkable(g.cell + d):
+				break
+			g.target = g.cell + d
+			g.moving = true
+			g.dir = d
+		var goal := Vector2(g.target) + Vector2(0.5, 0.5)
+		var delta := goal - g.pos
+		var left := absf(delta.x) + absf(delta.y)
+		if left <= dist:
+			g.pos = goal
+			g.cell = g.target
+			g.moving = false
+			dist -= left
+			g.walked += left
+		else:
+			g.pos += Vector2(signf(delta.x), signf(delta.y)) * dist
+			g.walked += dist
+			dist = 0.0
+
+
+## A ghost close enough to a player catches it (only in PLAY).
+func _ghost_touches() -> void:
+	if phase != Phase.PLAY:
+		return
+	var reach := config.ghost_touch_distance
+	for g: Ghost in ghosts:
+		if not g.active():
+			continue
+		for p: Player in players:
+			if p.alive and p.invulnerable <= 0.0 and g.pos.distance_to(p.pos) < reach:
+				kill(p.index, GHOST)
+
+
 # --- Layout ----------------------------------------------------------------------
 
 
-## Walls round the edge, pillars on even/even, crates mirrored four ways
-## from the top-left quarter; the middle row and column and the tiles near
-## a spawn stay empty.
-func _generate() -> void:
+## Walls round the edge, pillars on even/even, crates ([param crate_chance])
+## mirrored four ways from the top-left quarter; the middle row and column
+## and the tiles near a spawn (a ghost spawn too, with [param ghost_room])
+## stay empty.
+func _generate(crate_chance: float, ghost_room: bool) -> void:
 	grid.resize(cols * rows)
 	for r in rows:
 		for c in cols:
@@ -738,41 +1041,47 @@ func _generate() -> void:
 		for c in range(1, mid_c + 1):
 			if tile_at(Vector2i(c, r)) != Tile.EMPTY or r == mid_r or c == mid_c:
 				continue
-			if rng.randf() >= config.crate_chance:
+			if rng.randf() >= crate_chance:
 				continue
 			for m: Vector2i in [Vector2i(c, r), Vector2i(cols - 1 - c, r), Vector2i(c, rows - 1 - r), Vector2i(cols - 1 - c, rows - 1 - r)]:
-				if tile_at(m) == Tile.EMPTY and not _near_spawn(m):
+				if tile_at(m) == Tile.EMPTY and not _near_spawn(m, ghost_room):
 					set_tile(m, Tile.CRATE)
 
 
-func _near_spawn(c: Vector2i) -> bool:
+func _near_spawn(c: Vector2i, ghost_room: bool) -> bool:
 	for s in config.spawns:
 		if absi(int(s.x) - c.x) + absi(int(s.y) - c.y) <= config.spawn_clear_radius:
 			return true
+	if ghost_room:
+		for s in config.ghost_spawns:
+			if absi(int(s.x) - c.x) + absi(int(s.y) - c.y) <= config.spawn_clear_radius:
+				return true
 	return false
 
 
-## The outer rings of the play area, clockwise from the top-left, ring by
-## ring inwards; pillars already there are skipped.
-func _spiral() -> Array[Vector2i]:
-	var out: Array[Vector2i] = []
-	for k in range(1, config.sudden_death_rings + 1):
+## Fills [member pillar_order] with the outer rings of the play area,
+## clockwise from each ring's top-left, ring by ring inwards (pillars
+## already there skipped), and [member ring_ends] with where each ends.
+func _build_spiral() -> void:
+	pillar_order.clear()
+	ring_ends.clear()
+	for k in range(1, config.shrink_rings + 1):
 		var c0 := k
 		var c1 := cols - 1 - k
 		var r0 := k
 		var r1 := rows - 1 - k
 		if c0 > c1 or r0 > r1:
 			break
+		var ring: Array[Vector2i] = []
 		for c in range(c0, c1 + 1):
-			out.append(Vector2i(c, r0))
+			ring.append(Vector2i(c, r0))
 		for r in range(r0 + 1, r1 + 1):
-			out.append(Vector2i(c1, r))
+			ring.append(Vector2i(c1, r))
 		for c in range(c1 - 1, c0 - 1, -1):
-			out.append(Vector2i(c, r1))
+			ring.append(Vector2i(c, r1))
 		for r in range(r1 - 1, r0, -1):
-			out.append(Vector2i(c0, r))
-	var kept: Array[Vector2i] = []
-	for c in out:
-		if tile_at(c) != Tile.PILLAR:
-			kept.append(c)
-	return kept
+			ring.append(Vector2i(c0, r))
+		for c in ring:
+			if tile_at(c) != Tile.PILLAR:
+				pillar_order.append(c)
+		ring_ends.append(pillar_order.size())

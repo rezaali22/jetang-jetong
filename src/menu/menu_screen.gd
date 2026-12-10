@@ -41,9 +41,11 @@
 ##       CEKIH with P1-P4 and two bots, playing itself: the 3-2-1, then held
 ##       mid-round, on a right answer, on a wrong one, or on the results
 ##   --menu-view=meledak|meledak-play|meledak-sudden|meledak-result
-##       MELEDAK (P1 + 7 bots): its 3-2-1, or playing itself and held a
-##       moment into the fight, in sudden death, or on the winner screen
-##   --menu-view=meledak-how      MELEDAK's how-to-play card, held
+##       MELEDAK Main Sendiri (P1 + ghosts): its 3-2-1, or playing itself
+##       and held a moment in, in sudden death, or on the score screen;
+##       with --menu-bot, Lawan Bot instead (P1 + 7 bots at that level)
+##   --menu-view=meledak-how      MELEDAK's how-to-play card, held (Lawan
+##       Bot's wording with --menu-bot)
 ##   --menu-pick=<minigame id>    marked on the picker (screenshots)
 ##   --menu-view=intro-maze|intro-bomb|ready-1|ready-2|ready-3
 ##       the title intro for the --menu-pick minigame in one look (it runs
@@ -209,6 +211,7 @@ func _ready() -> void:
 	var front_card := 0
 	var mock_rooms := false
 	var hold_at := -1.0
+	var dev_bot := false
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--menu-view="):
 			view = arg.get_slice("=", 1)
@@ -226,6 +229,7 @@ func _ready() -> void:
 			var bot_id := arg.get_slice("=", 1)
 			if bot_config.difficulty_ids.has(bot_id):
 				_bot_choice.difficulty = bot_id
+				dev_bot = true
 		elif arg.begins_with("--menu-char="):
 			var char_id := arg.get_slice("=", 1)
 			if char_config.ids.has(char_id):
@@ -270,14 +274,14 @@ func _ready() -> void:
 			if view != "cekih":
 				_cekih.show_demo.call_deferred(view.get_slice("-", 1), rng.randi())
 		"meledak", "meledak-play", "meledak-sudden", "meledak-result":
-			_open_picker(tr("UI_MENU_SOLO"))
+			_open_meledak_picker(dev_bot)
 			_picker.visible = false
 			_last_minigame = MeledakView.MINIGAME_ID
 			_open_meledak()
 			if view != "meledak":
 				_meledak.show_demo.call_deferred(view.get_slice("-", 1))
 		"meledak-how":
-			_open_picker(tr("UI_MENU_SOLO"))
+			_open_meledak_picker(dev_bot)
 			_picker.visible = false
 			_fade_music(false)
 			_open_tutorial(MeledakView.MINIGAME_ID)
@@ -596,7 +600,7 @@ func _open_title_intro(id: String, look: MinigameIntroConfig.Look) -> void:
 
 ## MELEDAK's how-to-play card, held long enough to read, then Get Ready.
 func _open_tutorial(id: String) -> void:
-	_tutorial = MeledakTutorial.new(meledak_config)
+	_tutorial = MeledakTutorial.new(meledak_config, _picker_bot == null)
 	_tutorial.finished.connect(func() -> void: _open_get_ready(id, intro_config.pick_get_ready(rng)))
 	_tutorial.back.connect(_leave_pre_round)
 	_on_top(_tutorial)
@@ -650,10 +654,14 @@ func _open_cekih(server: CekihServer) -> void:
 	_fade_music(false)
 
 
-## MELEDAK, straight to its 3-2-1. Its 3D arena draws under every page, so
-## the menu's pages are hidden while it is up; it brings its own music.
+## MELEDAK, straight to its 3-2-1: Lawan Bot plays seven bots at the
+## picked level, Main Sendiri plays ghosts. Its 3D arena draws under every
+## page, so the menu's pages are hidden while it is up; it brings its own music.
 func _open_meledak() -> void:
-	_meledak = MeledakView.new(meledak_config, rng.randi())
+	var level := bot_config.difficulty_ids.find(_picker_bot.difficulty) if _picker_bot else -1
+	if _picker_bot and level < 0:
+		level = clampi(bot_config.default_difficulty, 0, bot_config.difficulty_ids.size() - 1)
+	_meledak = MeledakView.new(meledak_config, rng.randi(), level)
 	_meledak.left.connect(_close_round)
 	_on_top(_meledak)
 	if _get_ready:
@@ -686,6 +694,16 @@ func _thaw_under_cekih() -> void:
 			page.process_mode = _under_cekih[page]
 			page.visible = true
 	_under_cekih.clear()
+
+
+## Dev views: the picker MELEDAK starts from, Lawan Bot's ([param bot])
+## or Main Sendiri's.
+func _open_meledak_picker(bot: bool) -> void:
+	if bot:
+		_open_bot_setup()
+		_open_picker(BotSetupView.chip_text(_bot_choice), _bot_choice)
+	else:
+		_open_picker(tr("UI_MENU_SOLO"))
 
 
 ## Back from the title intro or Get Ready: to the picker.
