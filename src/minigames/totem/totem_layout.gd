@@ -36,9 +36,10 @@ var widths := PackedFloat32Array()
 var hero := -1
 
 
-## A ship's hull width at scale 1 (the container plus its deck).
+## A ship's hull width at scale 1 (the container, the stern bridge beside
+## it and as much deck at the bow).
 static func hull_width() -> float:
-	return TotemArt.BOX.x + 40.0
+	return TotemArt.HULL_W
 
 
 ## The lanes for [param count] seats, [param local] being the local

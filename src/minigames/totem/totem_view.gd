@@ -1,7 +1,7 @@
 ## The TOTEM screen: unload your 50-container totem from the bottom by
 ## pressing the bottom container's colour on the dingdong, fastest wins,
 ## 30 seconds. From the prototype (claude.ai artifact "Totem – Jetang
-## Jetong"): the "GET READY!" band with 3-2-1, "MULAI!", play, "RUN OUT!"
+## Jetong"): the band with "READY", "GO!", play, "RUN OUT!"
 ## with the totems wobbling, then the results, which stay until the player
 ## taps (as CEKIH's) and then go back to the game picker.
 ##
@@ -48,6 +48,7 @@ var _run_out: RunOutBanner
 var _music: AudioStreamPlayer
 var _result_music: AudioStreamPlayer
 var _finish_sfx: AudioStreamPlayer
+var _ready_go: ReadyGoSound
 var _finish_bot: AudioStreamPlayer
 var _wrong_sfx: AudioStreamPlayer
 var _wrong_bot: AudioStreamPlayer
@@ -57,7 +58,6 @@ var _rng := RandomNumberGenerator.new()
 
 var _paused := false
 var _clock := 0.0
-var _shown_count := -1
 ## Clock when "RUN OUT!" came up (the results follow when it is done); -1 none.
 var _stop_at := -1.0
 var _standings: Array[TotemServer.Seat] = []
@@ -91,14 +91,13 @@ func _init(p_config: TotemConfig, p_server: TotemServer, level_names: PackedStri
 	server.round_ended.connect(_on_round_ended)
 
 
-## Starts the round at the 3-2-1.
+## Starts the round at "READY".
 func begin() -> void:
 	_run_out.stop()
 	_results.visible = false
 	_stop_at = -1.0
 	_tap_lock_left = -1.0
 	_paused = false
-	_shown_count = -1
 	server.start()
 	_world.setup()
 	_hud.backdrop_name = tr(_world.backdrop_key()) if not _world.backdrop_key().is_empty() else ""
@@ -188,11 +187,6 @@ func _step(delta: float) -> void:
 	_world.clock = _clock
 	_hud.clock = _clock
 	_results.clock = _clock
-	if server.phase == TotemServer.Phase.COUNTDOWN:
-		var n := ceili(-server.now_ms / (config.count_step_seconds * 1000.0))
-		if n != _shown_count and n > 0:
-			_shown_count = n
-			_hud.count(n)
 	var left_s := server.time_left_ms() / 1000.0
 	var hot := server.phase == TotemServer.Phase.PLAY and left_s <= config.rush_seconds
 	_hud.set_time(left_s, hot)
@@ -236,6 +230,8 @@ func _build() -> void:
 	_music = _player(config.music, GameSettings.MUSIC_BUS, config.music_volume_db)
 	_result_music = _player(config.result_music, GameSettings.MUSIC_BUS, config.result_music_volume_db)
 	_finish_sfx = _player(config.finish_sound, GameSettings.SFX_BUS, config.sfx_volume_db)
+	_ready_go = ReadyGoSound.new(config.ready_go)
+	add_child(_ready_go)
 	_finish_bot = _player(config.finish_sound, GameSettings.SFX_BUS, config.sfx_volume_db + config.bot_sfx_db)
 	_finish_bot.max_polyphony = 4
 	_wrong_sfx = _player(config.wrong_sound, GameSettings.SFX_BUS, config.sfx_volume_db)
@@ -284,15 +280,19 @@ static func _blip(freq: float) -> AudioStreamWAV:
 # --- Server events ----------------------------------------------------------------------
 
 
-func _on_countdown(_count_from: int, _step_ms: float) -> void:
+func _on_countdown(count_from: int, _step_ms: float) -> void:
 	_held_by.clear()
 	for lane in TotemRules.LANES:
 		_controller.set_down(lane, false)
+	if count_from > 0:
+		_hud.show_ready(true)
+		_ready_go.play_ready()
 
 
 func _on_round_started(_seats: Array) -> void:
-	_hud.count(0)
-	_hud.banner(tr("TOTEM_GO"), false)
+	_hud.show_ready(false)
+	_hud.banner(ReadyGoConfig.GO_TEXT, false)
+	_ready_go.play_go()
 	if config.music:
 		_music.pitch_scale = 1.0
 		_music.play()
@@ -461,6 +461,7 @@ func _set_paused(on: bool) -> void:
 	_music.stream_paused = on
 	_result_music.stream_paused = on
 	_run_out.set_paused(on)
+	_ready_go.set_paused(on)
 
 
 func _ask_quit() -> void:
@@ -474,6 +475,7 @@ func _ask_quit() -> void:
 		_confirm = null
 		_music.stop()
 		_run_out.stop()
+		_ready_go.stop()
 		left.emit())
 	_confirm.cancelled.connect(func() -> void:
 		_confirm = null

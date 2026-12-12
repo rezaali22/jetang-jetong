@@ -18,8 +18,9 @@ const DEFAULT_PATH := "res://assets/data/cekih_config.tres"
 ## once the last is won (after its circle), or when the time is up, first
 ## of the two. 0: no limit. Each player's meter is their wins / this.
 @export_range(0, 200) var card_limit: int = 25
-## COUNTDOWN (usulan): 3-2-1 before the timer runs, one number per step.
-@export_range(1, 5) var countdown_from: int = 3
+## COUNTDOWN: "READY" stays up countdown_from x count_step_seconds
+## before "GO!" and the timer.
+@export_range(1, 5) var countdown_from: int = 2
 @export_range(0.3, 2.0) var count_step_seconds: float = 1.0
 ## MAX_PLAYERS: people plus bots.
 @export_range(1, 8) var max_players: int = 8
@@ -113,6 +114,8 @@ const DEFAULT_PATH := "res://assets/data/cekih_config.tres"
 @export_range(-24.0, 0.0) var music_duck_db: float = -3.1
 ## "RUN OUT!" and its sound at the end of the round, before the results.
 @export var run_out: RunOutConfig
+## The referee's "READY" and "GO!" at the start of the round.
+@export var ready_go: ReadyGoConfig
 
 
 ## The difficulty index of [param difficulty] (an id from [param bots]),

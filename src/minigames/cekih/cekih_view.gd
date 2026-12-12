@@ -61,6 +61,7 @@ var _controller: CekihController
 var _count: Label
 var _results: CekihResultView
 var _run_out: RunOutBanner
+var _ready_go: ReadyGoSound
 ## The standings at the round's end, for the results after "RUN OUT!".
 var _final: Array = []
 ## The play screen's layers (photo, stage, scanlines): hidden under the
@@ -80,10 +81,8 @@ var _questions_seen := 0
 ## Server time left at the last tick, and our clock then (for smoothing).
 var _tick_left_ms := 0.0
 var _tick_at_ms := 0.0
-var _counting := false
-var _count_step_ms := 1000.0
-var _count_left_ms := 0.0
-var _shown_count := -1
+## "GO!" comes off when this reaches 0 (ms; 0 = not up).
+var _go_left_ms := 0.0
 ## When each lane's cross comes off (our clock, ms; 0 = none).
 var _wrong_until: Array[float] = [0.0, 0.0, 0.0]
 var _duck_until_ms := 0.0
@@ -116,7 +115,7 @@ func _init(p_config: CekihConfig, p_server: CekihServer) -> void:
 	server.round_ended.connect(_on_round_ended)
 
 
-## Starts the round at the 3-2-1.
+## Starts the round at "READY".
 func begin() -> void:
 	_run_out.stop()
 	_show_results(false)
@@ -199,12 +198,11 @@ func _step(delta: float) -> void:
 	_clock_ms += delta * 1000.0
 	server.advance(delta)
 	_filter.advance(_clock_ms)
-	if _counting:
-		_count_left_ms -= delta * 1000.0
-		var n := ceili(_count_left_ms / _count_step_ms)
-		if n != _shown_count and n > 0:
-			_shown_count = n
-			_flash_count(str(n))
+	if _go_left_ms > 0.0:
+		_go_left_ms -= delta * 1000.0
+		if _go_left_ms <= 0.0:
+			_go_left_ms = 0.0
+			_count.visible = false
 	if server.phase == CekihServer.Phase.PLAY:
 		_bomb.seconds_left = maxf(0.0, _tick_left_ms - (_clock_ms - _tick_at_ms)) / 1000.0
 	for lane in CekihRules.LANES:
@@ -294,6 +292,8 @@ func _build() -> void:
 	_right_sfx = _player(config.correct_sound, GameSettings.SFX_BUS, config.sfx_volume_db)
 	_right_sfx.max_polyphony = 4
 	_wrong_sfx = _player(config.wrong_sound, GameSettings.SFX_BUS, config.sfx_volume_db)
+	_ready_go = ReadyGoSound.new(config.ready_go)
+	add_child(_ready_go)
 
 
 func _player(stream: AudioStream, bus: StringName, volume_db: float) -> AudioStreamPlayer:
@@ -324,7 +324,7 @@ func _build_boards(participants: Array) -> void:
 # --- Server events ---------------------------------------------------------------
 
 
-func _on_countdown(count_from: int, step_ms: float) -> void:
+func _on_countdown(count_from: int, _step_ms: float) -> void:
 	_build_boards(server.participants)
 	_filter.lock()
 	_question_id = 0
@@ -335,18 +335,19 @@ func _on_countdown(count_from: int, step_ms: float) -> void:
 	_marks.visible = false
 	_hint.visible = false
 	_bomb.seconds_left = config.round_seconds
-	_counting = count_from > 0
-	_count_step_ms = step_ms
-	_count_left_ms = count_from * step_ms
-	_shown_count = -1
+	_go_left_ms = 0.0
+	if count_from > 0:
+		_flash_count(ReadyGoConfig.READY_TEXT)
+		_ready_go.play_ready()
 	if config.music:
 		_music.volume_db = config.music_volume_db
 		_music.play()
 
 
 func _on_round_started(participants: Array, _start_at_ms: float) -> void:
-	_counting = false
-	_count.visible = false
+	_flash_count(ReadyGoConfig.GO_TEXT)
+	_ready_go.play_go()
+	_go_left_ms = _ready_go.config.go_seconds * 1000.0
 	_build_boards(participants)
 	_marks.visible = true
 	if config.music and not _music.playing:
@@ -632,6 +633,7 @@ func _set_paused(on: bool) -> void:
 	_music.stream_paused = on
 	_result_music.stream_paused = on
 	_run_out.set_paused(on)
+	_ready_go.set_paused(on)
 
 
 func _ask_quit() -> void:
@@ -645,6 +647,7 @@ func _ask_quit() -> void:
 		_confirm = null
 		_music.stop()
 		_run_out.stop()
+		_ready_go.stop()
 		left.emit())
 	_confirm.cancelled.connect(func() -> void:
 		_confirm = null

@@ -9,13 +9,14 @@
 [ext_resource type="AudioStream" uid="uid://c4j42ao14ij6s" path="res://assets/audio/ingame/sfx_cekih_benar_v3.mp3" id="7_finish"]
 [ext_resource type="AudioStream" uid="uid://bfa1d2vvvn6cr" path="res://assets/audio/ingame/sfx_cekih_salah_tetot.mp3" id="8_wrong"]
 [ext_resource type="Resource" path="res://assets/data/run_out.tres" id="9_runout"]
+[ext_resource type="Resource" path="res://assets/data/ready_go.tres" id="20_readygo"]
 
 [resource]
 script = ExtResource("1_cfg")
 round_seconds = 30.0
 totem_blocks = 50
 max_color_run = 3
-countdown_from = 3
+countdown_from = 2
 count_step_seconds = 1.0
 max_players = 8
 stun_seconds = 0.5
@@ -47,3 +48,4 @@ bot_sfx_db = -9.0
 hit_pitches = PackedFloat32Array(392, 523, 659)
 hit_volume_db = -10.0
 run_out = ExtResource("9_runout")
+ready_go = ExtResource("20_readygo")

@@ -48,6 +48,18 @@ const BOX := Vector2(148, 40)
 const ATLAS_PAD := 6.0
 const ATLAS_SCALE := 2.0
 const VARIANTS := 4
+## The cargo ship, in design px below its deck: the keel, and the
+## waterline it floats at.
+const HULL_H := 52.0
+const WATERLINE := 30.0
+## The stern bridge's width, the clear deck between it and the totem, and
+## the stern behind it. The hull is as long again on the bow side, so the
+## totem stands in its middle with open deck at both ends.
+const BRIDGE_W := 26.0
+const BRIDGE_GAP := 9.0
+const STERN := 6.0
+## The hull's width at scale 1 (the deck, without the flare of the bow).
+const HULL_W := BOX.x + 2.0 * (BRIDGE_GAP + BRIDGE_W + STERN)
 
 const FONT_BUNGEE := "res://assets/fonts/Bungee-Regular.ttf"
 const FONT_BALOO := "res://assets/fonts/Baloo2-Variable.ttf"
@@ -187,78 +199,127 @@ static func crate(ci: CanvasItem, atlas: Texture2D, color: int, variant: int, to
 # --- The cargo ship -----------------------------------------------------------------
 
 
-## The little cargo ship under a totem: deck at [param deck] (its middle),
-## [param w] wide, a stripe in the seat colour [param col]. With room
-## (w - box >= 30) a bridge and funnel sit at the stern.
+## The cargo ship under a totem: deck at [param deck] (its middle),
+## [param w] wide, a stripe in the seat colour [param col]. The hull reaches
+## [constant HULL_H] below the deck and floats with its waterline (the white
+## boot-top line) [constant WATERLINE] below it: dark plating above, red
+## antifouling below, a raised bow with a bulb under the water. With room
+## (w >= [constant HULL_W]) the bridge, funnel and mast stand at the stern,
+## clear of the totem, and a foremast at the bow.
 static func hull(ci: CanvasItem, xf: Transform2D, deck: Vector2, w: float, col: Color) -> void:
 	ci.draw_set_transform_matrix(xf * Transform2D(0.0, deck))
 	var parts := _hull_parts(w)
-	var h := 26.0
 	var l := -w * 0.5
 	var r := w * 0.5
-	if w - BOX.x >= 30.0:
-		var bx := l + 3.0
-		var bw := 15.0
-		ci.draw_rect(Rect2(bx + 12.5, -40, 1.2, 18), Color("4a505c"))
-		ci.draw_rect(Rect2(bx + 10, -37, 6, 0.9), Color("4a505c"))
-		ci.draw_rect(Rect2(bx + 4, -31, 8, 9), Color("2d323c"))
-		ci.draw_rect(Rect2(bx + 4, -28.5, 8, 3), col)
-		ci.draw_rect(Rect2(bx + 4, -28.5, 2, 3), Color(1, 1, 1, 0.3))
-		ci.draw_rect(Rect2(bx + 4, -31.5, 8, 1.2), Color("0c0d10"))
-		ci.draw_rect(Rect2(bx, -22, bw, 22), Color("e4e6ea"))
-		ci.draw_rect(Rect2(bx + bw * 0.6, -22, bw * 0.4, 22), Color("c4c7cf"))
-		ci.draw_rect(Rect2(bx + 1.2, -19, bw - 2.4, 3.8), Color("2a3a4e"))
-		ci.draw_rect(Rect2(bx + 2, -18.6, 4, 0.8), Color(1, 1, 1, 0.55))
-		for k in 3:
-			fill_ellipse(ci, Vector2(bx + 4 + k * 3.6, -10), Vector2(0.9, 0.9), Color("39414d"))
-			fill_ellipse(ci, Vector2(bx + 4 + k * 3.6, -6), Vector2(0.9, 0.9), Color("39414d"))
-		ci.draw_rect(Rect2(bx, -22, bw, 22), Color(0.04, 0.05, 0.07, 0.7), false, 0.8)
+	var wl := WATERLINE
+	var roomy := w >= HULL_W - 0.5
+	if roomy:
+		_bridge(ci, -BOX.x * 0.5 - BRIDGE_GAP - BRIDGE_W, col)
+		# Foremast with its lamp, on the open foredeck.
+		ci.draw_rect(Rect2(r - 16, -30, 1.6, 24), Color("5a606c"))
+		ci.draw_rect(Rect2(r - 20, -24, 9.6, 1.2), Color("5a606c"))
+		fill_ellipse(ci, Vector2(r - 15.2, -31), Vector2(1.6, 1.6), Color("ffe9a8"))
+		round_box(ci, Rect2(r - 30, -10, 9, 5), 1.5, Color("3a4150"))
 	var body: PackedVector2Array = parts[0]
-	CekihLook.gradient_polygon(ci, body, Rect2(l - 10, -7, w + 26, h + 8),
-			CekihLook.gradient(PackedColorArray([Color("4a5466"), Color("283040"), Color("121620")]), PackedFloat32Array([0.0, 0.3, 1.0])))
+	CekihLook.gradient_polygon(ci, body, Rect2(l - 4, -8, w + 18, wl + 8),
+			CekihLook.gradient(PackedColorArray([Color("50607e"), Color("2b3650"), Color("19203a")]), PackedFloat32Array([0.0, 0.25, 1.0])))
 	for piece: PackedVector2Array in parts[1]:
-		ci.draw_colored_polygon(piece, Color("8a2c22"))
+		ci.draw_colored_polygon(piece, Color("9a2f22"))
+	for piece: PackedVector2Array in parts[4]:
+		ci.draw_colored_polygon(piece, Color(0, 0, 0, 0.28))
 	for piece: PackedVector2Array in parts[2]:
-		ci.draw_colored_polygon(piece, Color(1, 1, 1, 0.75))
+		ci.draw_colored_polygon(piece, Color("eef1f5"))
 	for piece: PackedVector2Array in parts[3]:
 		ci.draw_colored_polygon(piece, col)
-	var i := l + 16.0
-	while i < r - 8.0:
-		ci.draw_rect(Rect2(i, 0, 1, h - 11), Color(0, 0, 0, 0.28))
-		i += 19.0
-	fill_ellipse(ci, Vector2(r - 9, 3), Vector2(2.6, 1.8), Color("0d0f14"))
-	ci.draw_string(open_sans(700), Vector2(l + 14, 12.6), "JJ LINES", HORIZONTAL_ALIGNMENT_LEFT, -1, 6, Color(0.92, 0.93, 0.96, 0.75))
+	# Plate seams, the hawse pipe and the draft marks at the bow, the name.
+	var i := l + 22.0
+	while i < r - 10.0:
+		ci.draw_rect(Rect2(i, 1.5 - (i - l) / (w + 10.0) * 6.0, 1.0, wl - 4.0 + (i - l) / (w + 10.0) * 6.0), Color(0, 0, 0, 0.22))
+		i += 24.0
+	fill_ellipse(ci, Vector2(r - 4, 2.5), Vector2(3.2, 2.2), Color("0b0e16"))
+	ci.draw_line(Vector2(r - 4, 4.5), Vector2(r - 2, 12), Color(0.3, 0.12, 0.08, 0.6), 1.2, true)
+	for k in 5:
+		ci.draw_rect(Rect2(r - 6.5, wl - 9.0 + k * 3.6, 2.6, 0.9), Color(1, 1, 1, 0.7))
+	ci.draw_string(open_sans(800), Vector2(-BOX.x * 0.5 + 4, 20.0), "JJ LINES", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.94, 0.95, 0.98, 0.85))
 	var edge := body.duplicate()
 	edge.append(body[0])
-	ci.draw_polyline(edge, Color(0.02, 0.03, 0.05, 0.9), 1.3, true)
-	# The deck rail.
-	var rail := Color(0.88, 0.9, 0.94, 0.75)
-	ci.draw_line(Vector2(l + 1, -5), Vector2(r + 7, -10), rail, 0.8, true)
-	var px := l + 2.0
-	while px < r + 6.0:
-		var yy := -1.0 - (px - l) / (w + 9.0) * 5.0
-		ci.draw_line(Vector2(px, yy), Vector2(px, yy - 4.5), rail, 0.8, true)
-		px += 8.0
+	ci.draw_polyline(edge, Color(0.02, 0.03, 0.06, 0.95), 1.4, true)
+	# The deck edge catching the light, then the rail.
+	ci.draw_line(Vector2(l + 1, -1.2), Vector2(r + 9, -6.4), Color(0.75, 0.82, 0.95, 0.55), 1.1, true)
+	var rail := Color(0.9, 0.92, 0.96, 0.8)
+	var rail_l := (-BOX.x * 0.5 - BRIDGE_GAP) if roomy else l + 1.0
+	ci.draw_line(Vector2(rail_l, -6 - (rail_l - l) / (w + 10.0) * 5.5), Vector2(r + 8, -11.5), rail, 0.9, true)
+	var px := rail_l + 1.0
+	while px < r + 7.0:
+		var yy := -1.5 - (px - l) / (w + 10.0) * 5.5
+		ci.draw_line(Vector2(px, yy), Vector2(px, yy - 4.8), rail, 0.8, true)
+		px += 7.0
 	ci.draw_set_transform_matrix(xf)
 
 
+## The stern superstructure, its left edge at [param bx] on the deck (y 0):
+## a white block of cabins with a row of windows per deck, an orange
+## lifeboat, the wheelhouse with its glass and wings on top, the funnel in
+## the seat colour [param col], and the mast with its radar.
+static func _bridge(ci: CanvasItem, bx: float, col: Color) -> void:
+	var bw := BRIDGE_W
+	var levels := 7
+	var lh := 7.0
+	var top := -levels * lh
+	var steel := Color("2d323c")
+	# Mast and radar, behind the funnel.
+	ci.draw_rect(Rect2(bx + 19.5, top - 24, 1.4, 20), Color("5a606c"))
+	ci.draw_rect(Rect2(bx + 15.5, top - 20, 9.4, 1.2), Color("5a606c"))
+	ci.draw_rect(Rect2(bx + 18.0, top - 26, 4.4, 1.6), Color("e8ebf0"))
+	# Funnel: steel, the seat band, a black top.
+	ci.draw_rect(Rect2(bx + 3, top - 16, 11, 16), steel)
+	ci.draw_rect(Rect2(bx + 3, top - 12, 11, 5), col)
+	ci.draw_rect(Rect2(bx + 3, top - 12, 3, 5), Color(1, 1, 1, 0.3))
+	ci.draw_rect(Rect2(bx + 3, top - 17, 11, 1.8), Color("0c0d10"))
+	# The cabin block, its shaded far side, a window row per deck.
+	ci.draw_rect(Rect2(bx, top, bw, -top), Color("e9ecf0"))
+	ci.draw_rect(Rect2(bx + bw * 0.62, top, bw * 0.38, -top), Color("c6cad3"))
+	for lv in levels - 1:
+		var y := top + lh * (lv + 1) + 2.0
+		ci.draw_rect(Rect2(bx, y - 2.0, bw, 0.6), Color(0.3, 0.33, 0.4, 0.35))
+		var wx := bx + 2.2
+		while wx < bx + bw - 2.0:
+			ci.draw_rect(Rect2(wx, y, 1.9, 2.4), Color("33404f"))
+			wx += 3.4
+	round_box(ci, Rect2(bx + 1.5, top + lh * 4 + 1.2, 12, 3.8), 1.9, ORANGE)
+	# The wheelhouse: wider than the block (the wings), all glass.
+	ci.draw_rect(Rect2(bx - 3, top - 2, bw + 6, 8), Color("f2f4f7"))
+	ci.draw_rect(Rect2(bx - 2.2, top + 0.2, bw + 4.4, 3.8), Color("1f2d40"))
+	ci.draw_rect(Rect2(bx, top + 0.6, 7, 0.9), Color(1, 1, 1, 0.55))
+	ci.draw_rect(Rect2(bx - 3, top - 3, bw + 6, 1.4), steel)
+	ci.draw_rect(Rect2(bx, top, bw, -top), Color(0.04, 0.05, 0.07, 0.7), false, 0.8)
+
+
 ## The hull outline and its bands, cut to the hull, per width (cached):
-## [outline, red bottom pieces, waterline pieces, seat stripe pieces].
+## [outline, red bottom pieces, boot-top pieces, seat stripe pieces,
+## shadow under the boot-top].
 static func _hull_parts(w: float) -> Array:
 	var key := int(w * 10.0)
 	if _hull_cache.has(key):
 		return _hull_cache[key]
-	var h := 26.0
+	var h := HULL_H
+	var wl := WATERLINE
 	var l := -w * 0.5
 	var r := w * 0.5
-	var body := PackedVector2Array([Vector2(l, -1), Vector2(r + 9, -6)])
-	body.append_array(quad(Vector2(r + 9, -6), Vector2(r + 3, h * 0.55), Vector2(r - 6, h)).slice(1))
-	body.append(Vector2(l + 5, h))
-	body.append_array(quad(Vector2(l + 5, h), Vector2(l - 1, h * 0.5), Vector2(l, -1)).slice(1, 8))
+	# Deck (the bow sheered up), the flared stem down to the waterline, the
+	# bulb under it, the flat bottom, the rounded stern.
+	var body := PackedVector2Array([Vector2(l, -2), Vector2(r + 10, -7)])
+	body.append_array(quad(Vector2(r + 10, -7), Vector2(r + 6, wl * 0.55), Vector2(r + 1, wl + 1)).slice(1))
+	body.append_array(quad(Vector2(r + 1, wl + 1), Vector2(r + 10, wl + 7), Vector2(r + 1, h - 5)).slice(1))
+	body.append_array(quad(Vector2(r + 1, h - 5), Vector2(r - 1, h), Vector2(r - 8, h)).slice(1))
+	body.append(Vector2(l + 12, h))
+	body.append_array(quad(Vector2(l + 12, h), Vector2(l + 1, h - 3), Vector2(l - 2, wl - 2)).slice(1))
+	body.append(Vector2(l - 2, 2))
 	var band := func(y0: float, y1: float) -> Array:
-		var rect := PackedVector2Array([Vector2(l - 12, y0), Vector2(r + 14, y0), Vector2(r + 14, y1), Vector2(l - 12, y1)])
+		var rect := PackedVector2Array([Vector2(l - 14, y0), Vector2(r + 16, y0), Vector2(r + 16, y1), Vector2(l - 14, y1)])
 		return Geometry2D.intersect_polygons(body, rect)
-	var parts := [body, band.call(h - 10.0, h + 1.0), band.call(h - 11.0, h - 9.9), band.call(3.6, 5.6)]
+	var parts := [body, band.call(wl + 1.4, h + 2.0), band.call(wl - 0.8, wl + 1.4), band.call(4.0, 7.0),
+		band.call(wl + 1.4, wl + 4.0)]
 	_hull_cache[key] = parts
 	return parts
 

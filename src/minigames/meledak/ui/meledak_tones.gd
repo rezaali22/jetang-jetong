@@ -1,6 +1,6 @@
 ## The prototype's little synth beeps (its tone() helper), made as short
 ## [AudioStreamWAV]s: a square or sawtooth wave that fades out fast and can
-## slide to another pitch. Used for the 3-2-1-GO, the sudden death
+## slide to another pitch. Used for the sudden death
 ## siren and the hit buzz; real recordings are used everywhere else.
 ##
 ## Example:

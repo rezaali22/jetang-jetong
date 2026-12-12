@@ -1,19 +1,19 @@
 ## TOTEM's heads-up layer over the play area, from the prototype: a board
 ## per seat along the top (tag, then containers left or the finish time;
 ## it shakes red while the seat is locked), the round timer bottom right (a
-## pink ring running down, red and pulsing in the rush), the "GET READY!"
-## band with the 3-2-1, and the "MULAI!" / "STOP!" banners.
+## pink ring running down, red and pulsing in the rush), the striped band
+## with "READY" slammed in, and the "GO!" / "STOP!" banners.
 ##
 ## Each board sits over its seat's ship, as [TotemLayout] places them.
 ##
 ## Display only: [TotemView] sets [member clock] each frame and calls
-## [method count], [method banner] and [method set_time].
+## [method show_ready], [method banner] and [method set_time].
 ##
 ## Example:
 ##   var hud := TotemHud.new(cfg, server, ["Santai", "Sedang", "Jago"], 1)
 ##   stage.add_child(hud)
-##   hud.count(3)
-##   hud.banner(tr("TOTEM_GO"), false)
+##   hud.show_ready(true)
+##   hud.banner(ReadyGoConfig.GO_TEXT, false)
 class_name TotemHud
 extends Control
 
@@ -42,8 +42,7 @@ var backdrop_name := ""
 var _layout: TotemLayout
 var _time_left := 30.0
 var _hot := false
-var _count := 0
-var _count_at := -10.0
+var _ready_at := -10.0
 var _band := false
 var _banner := ""
 var _banner_stop := false
@@ -69,15 +68,14 @@ func set_time(seconds: float, hot: bool) -> void:
 	_hot = hot
 
 
-## The band with [param n] (3, 2, 1) slammed in; 0 takes the band away.
-func count(n: int) -> void:
-	_band = n > 0
-	if n > 0 and n != _count:
-		_count_at = clock
-	_count = n
+## The band with "READY" slammed in ([param on]), or the band away.
+func show_ready(on: bool) -> void:
+	if on and not _band:
+		_ready_at = clock
+	_band = on
 
 
-## A banner slammed in the middle: "MULAI!" (fades after
+## A banner slammed in the middle: "GO!" (fades after
 ## [member TotemConfig.go_seconds]) or, with [param stop], "STOP!" (stays).
 ## Empty clears it.
 func banner(text: String, stop: bool) -> void:
@@ -216,20 +214,16 @@ func _draw_band() -> void:
 		for part in Geometry2D.intersect_polygons(quad, PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])):
 			draw_colored_polygon(part, lane)
 		x += 48.6
-	TotemArt.outlined(self, TotemArt.bungee(), Vector2(0, r.position.y + 48), "GET READY!", 34, Color.WHITE, 7,
-			TotemArt.INK, HORIZONTAL_ALIGNMENT_CENTER, 1280)
-	if _count <= 0:
-		return
-	var e := clampf((clock - _count_at) / NUM_SLAM, 0.0, 1.0)
+	var e := clampf((clock - _ready_at) / NUM_SLAM, 0.0, 1.0)
 	var s := lerpf(3.0, 0.92, e / 0.6) if e < 0.6 else lerpf(0.92, 1.0, (e - 0.6) / 0.4)
 	var a := minf(1.0, e / 0.6)
-	draw_set_transform(Vector2(640, r.position.y + 128), deg_to_rad(-8.0 * (1.0 - e)), Vector2(s, s))
-	var text := str(_count)
+	draw_set_transform(Vector2(640, r.get_center().y), deg_to_rad(-8.0 * (1.0 - e)), Vector2(s, s))
+	var text := ReadyGoConfig.READY_TEXT
 	var f := TotemArt.bungee()
-	draw_string_outline(f, Vector2(-200, 50), text, HORIZONTAL_ALIGNMENT_CENTER, 400, 118, 12, Color(TotemArt.INK, a))
-	draw_string(f, Vector2(-200, 50), text, HORIZONTAL_ALIGNMENT_CENTER, 400, 118, Color(TotemArt.ORANGE_DARK, a))
-	draw_string_outline(f, Vector2(-200, 42), text, HORIZONTAL_ALIGNMENT_CENTER, 400, 118, 12, Color(TotemArt.INK, a))
-	draw_string(f, Vector2(-200, 42), text, HORIZONTAL_ALIGNMENT_CENTER, 400, 118, Color(TotemArt.GOLD, a))
+	draw_string_outline(f, Vector2(-640, 46), text, HORIZONTAL_ALIGNMENT_CENTER, 1280, 118, 12, Color(TotemArt.INK, a))
+	draw_string(f, Vector2(-640, 46), text, HORIZONTAL_ALIGNMENT_CENTER, 1280, 118, Color(TotemArt.ORANGE_DARK, a))
+	draw_string_outline(f, Vector2(-640, 38), text, HORIZONTAL_ALIGNMENT_CENTER, 1280, 118, 12, Color(TotemArt.INK, a))
+	draw_string(f, Vector2(-640, 38), text, HORIZONTAL_ALIGNMENT_CENTER, 1280, 118, Color(TotemArt.GOLD, a))
 	draw_set_transform(Vector2.ZERO)
 
 

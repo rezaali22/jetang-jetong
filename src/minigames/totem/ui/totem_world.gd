@@ -4,7 +4,9 @@
 ## cowgirl sitting on top (picking her nose, sad and waving at STOP), the
 ## landing, nose-pick and flick once a seat finishes, the water, and the
 ## X (wrong) and O (finished) marks with the player's name.
-## From the prototype's draw(), drawBackdrop(), drawWater() and vignette().
+## From the prototype's draw(), drawBackdrop() and vignette(); the sea is a
+## shader (assets/shaders/canvas_totem_water.gdshader) that mirrors the ships
+## and foams at their hulls, and the marks are drawn over it on a front layer.
 ## Where each ship stands and how big it is drawn comes from [TotemLayout]:
 ## alone, the totem is large in the middle; two, side by side; more, the
 ## local player's in the middle and the others smaller (and darkened) beside it.
@@ -23,11 +25,18 @@ extends Control
 
 const W := 1280.0
 const H := 720.0
-## The deck line every totem stands on, and the top they are cut at.
+## The deck line every totem stands on at scale 1 (in a seat's own space),
+## and the top they are cut at.
 const GROUND := 496.0
 const TOP := 62.0
-const WATER_TOP := GROUND + 17.0
-const WATER_BOTTOM := GROUND + 50.0
+## The calm sea surface on the stage. Every ship floats with its waterline
+## here, whatever its size: a seat is scaled about this line.
+const WATER_Y := GROUND + TotemArt.WATERLINE
+## The water rect starts this far above [constant WATER_Y], for the crests.
+const WATER_HEADROOM := 8.0
+## How far a ship rides up and down on the swell (px at scale 1).
+const BOB_PX := 1.6
+const WATER_SHADER := preload("res://assets/shaders/canvas_totem_water.gdshader")
 ## The living layer is drawn at the prototype's 320 x 180, scaled up.
 const LIVE := Vector2(320, 180)
 ## The photo is softened by shrinking it to this and back (a 4 px blur).
@@ -52,7 +61,14 @@ var layout: TotemLayout
 var _photo: Texture2D
 var _photo_id := ""
 var _vignette: GradientTexture2D
-var _water: GradientTexture2D
+## The sea (a shader over what is drawn here) and the layer over it with
+## the vignette, the flicked boogers and the X and O marks.
+var _water: ColorRect
+var _water_mat: ShaderMaterial
+var _front: Control
+## The marks gathered while drawing the seats, for the front layer.
+var _marks: Array = []
+var _rings: Array = []
 ## Per slot (clock seconds): last drop, finish.
 var _drop_at := {}
 var _finish_at := {}
@@ -71,8 +87,21 @@ func _init(p_config: TotemConfig, p_server: TotemServer, p_local_slot: int = 1) 
 	size = Vector2(W, H)
 	_vignette = CekihLook.gradient(PackedColorArray([Color(0, 0, 0, 0), Color(0, 0, 0, 0), Color(0, 0, 0.03, 0.5)]),
 			PackedFloat32Array([0.0, 0.48, 1.0]), true, Vector2(0.5, 0.46), Vector2(1.08, 0.46))
-	_water = CekihLook.gradient(PackedColorArray([Color(0.25, 0.55, 0.67, 0.9), Color(0.1, 0.33, 0.46, 0.94),
-			Color(0.04, 0.16, 0.26, 0.96), Color(0.03, 0.09, 0.17, 0.0)]), PackedFloat32Array([0.0, 0.3, 0.8, 1.0]))
+	_water_mat = ShaderMaterial.new()
+	_water_mat.shader = WATER_SHADER
+	_water = ColorRect.new()
+	_water.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_water.position = Vector2(0, WATER_Y - WATER_HEADROOM)
+	_water.size = Vector2(W, H - _water.position.y)
+	_water.material = _water_mat
+	_water_mat.set_shader_parameter("size_px", _water.size)
+	_water_mat.set_shader_parameter("surface_px", WATER_HEADROOM)
+	add_child(_water)
+	_front = Control.new()
+	_front.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_front.size = Vector2(W, H)
+	_front.draw.connect(_draw_front)
+	add_child(_front)
 	setup()
 
 
@@ -102,17 +131,22 @@ func lane_scale(slot: int) -> float:
 	return layout.scales[slot - 1]
 
 
-## [param slot]'s drawing transform: scaled about the middle of its deck,
-## raised by [param bob].
+## [param slot]'s drawing transform: scaled about its waterline (which
+## stays on [constant WATER_Y]), raised by [param bob].
 func _seat_xf(slot: int, bob: float) -> Transform2D:
 	var cx := lane_x(slot)
 	var k := lane_scale(slot)
-	return Transform2D(0.0, Vector2(k, k), 0.0, Vector2(cx, GROUND + bob)) * Transform2D(0.0, Vector2(-cx, -GROUND))
+	return Transform2D(0.0, Vector2(k, k), 0.0, Vector2(cx, WATER_Y + bob)) * Transform2D(0.0, Vector2(-cx, -WATER_Y))
+
+
+## [param slot]'s rise on the swell now (stage px, up is negative).
+func _bob(slot: int) -> float:
+	return sin(clock * 1.7 + (slot - 1) * 0.9) * BOB_PX * lane_scale(slot)
 
 
 ## The cut line in [param slot]'s own (unscaled) space that lands on [constant TOP].
 func _top_of(slot: int) -> float:
-	return GROUND - (GROUND - TOP) / lane_scale(slot)
+	return WATER_Y - (WATER_Y - TOP) / lane_scale(slot)
 
 
 ## The translation key of this round's backdrop ("" with none).
@@ -138,6 +172,22 @@ func on_finish(slot: int) -> void:
 func _process(_delta: float) -> void:
 	if is_visible_in_tree():
 		queue_redraw()
+		_front.queue_redraw()
+		_feed_water()
+
+
+## Hands the sea the clock and where each hull cuts it (stern x, bow x,
+## scale), in the water rect's px.
+func _feed_water() -> void:
+	var hulls := PackedVector4Array()
+	var w := TotemLayout.hull_width()
+	for s in server.seats:
+		var cx := lane_x(s.slot)
+		var k := lane_scale(s.slot)
+		hulls.append(Vector4(cx - (w * 0.5 + 2.0) * k, cx + (w * 0.5 + 6.0) * k, k, 0.0))
+	_water_mat.set_shader_parameter("clock", clock)
+	_water_mat.set_shader_parameter("hulls", hulls)
+	_water_mat.set_shader_parameter("hull_count", hulls.size())
 
 
 # --- Backdrop ---------------------------------------------------------------------------
@@ -210,8 +260,10 @@ func _gulls(ts: float, y0: float, col: Color) -> void:
 
 func _draw() -> void:
 	_draw_backdrop()
-	var marks: Array = []
-	var rings: Array = []
+	_marks.clear()
+	_rings.clear()
+	var marks := _marks
+	var rings := _rings
 	# The others first, darkened, then the local player's totem over them.
 	var hero_seat: TotemServer.Seat = null
 	for s in server.seats:
@@ -222,19 +274,23 @@ func _draw() -> void:
 	if hero_seat:
 		_draw_side_veil()
 		_draw_seat(hero_seat, marks, rings)
-	_draw_water()
-	draw_texture_rect(_vignette, Rect2(0, 0, W, H), false)
-	_draw_fx()
-	for m: Array in marks:
+
+
+## Over the sea: the vignette, the flicked boogers, the X and O marks.
+func _draw_front() -> void:
+	var ci := _front
+	ci.draw_texture_rect(_vignette, Rect2(0, 0, W, H), false)
+	_draw_fx(ci)
+	for m: Array in _marks:
 		var s: TotemServer.Seat = m[0]
 		var e := minf(1.0, (clock - _miss_at.get(s.slot, clock)) / 0.11)
 		var sc := 0.5 + 0.7 * e if e < 1.0 else 1.0 + 0.04 * sin(clock * 25.0)
-		TotemArt.cross_mark(self, Transform2D(), m[1], sc * _mark_scale(s.slot), s.label, TotemArt.seat_colors(s.slot, s.is_bot())[1])
-	for r: Array in rings:
+		TotemArt.cross_mark(ci, Transform2D(), m[1], sc * _mark_scale(s.slot), s.label, TotemArt.seat_colors(s.slot, s.is_bot())[1])
+	for r: Array in _rings:
 		var s: TotemServer.Seat = r[0]
 		var e := minf(1.0, (clock - _finish_at.get(s.slot, clock) - 0.25) / 0.16)
 		var sc := 0.4 + 0.75 * e if e < 1.0 else 1.04 - 0.04 * minf(1.0, (clock - _finish_at.get(s.slot, clock) - 0.41) / 0.12)
-		TotemArt.ring_mark(self, Transform2D(), r[1], sc, 44.0 * _mark_scale(s.slot), s.label, TotemArt.seat_colors(s.slot, s.is_bot())[1])
+		TotemArt.ring_mark(ci, Transform2D(), r[1], sc, 44.0 * _mark_scale(s.slot), s.label, TotemArt.seat_colors(s.slot, s.is_bot())[1])
 
 
 ## The X and O marks follow the ship's size, within reason.
@@ -249,8 +305,8 @@ func _draw_side_veil() -> void:
 	var hx := layout.xs[layout.hero]
 	var half := layout.widths[layout.hero] * 0.5 + config.lane_gap * 0.5
 	var col := Color(0.04, 0.02, 0.13, config.side_dim)
-	draw_rect(Rect2(0, 0, hx - half, GROUND + 13), col)
-	draw_rect(Rect2(hx + half, 0, W - hx - half, GROUND + 13), col)
+	draw_rect(Rect2(0, 0, hx - half, WATER_Y), col)
+	draw_rect(Rect2(hx + half, 0, W - hx - half, WATER_Y), col)
 
 
 ## [param s]'s ship, totem and cowgirl at its lane and scale; its X (wrong)
@@ -260,8 +316,7 @@ func _draw_seat(s: TotemServer.Seat, marks: Array, rings: Array) -> void:
 	var cx := lane_x(s.slot)
 	var top := _top_of(s.slot)
 	var cols := TotemArt.seat_colors(s.slot, s.is_bot())
-	var bob := roundf(sin(clock * 1.7 + (s.slot - 1) * 0.9) * 2.2)
-	var xf := _seat_xf(s.slot, bob)
+	var xf := _seat_xf(s.slot, _bob(s.slot))
 	draw_set_transform_matrix(xf)
 	var rem := server.left_of(s)
 	var p := minf(1.0, (clock - _drop_at.get(s.slot, -10.0)) / maxf(0.001, config.drop_seconds))
@@ -368,44 +423,11 @@ func _finished_word(xf: Transform2D, cx: float, k: float, ship_scale: float) -> 
 	draw_set_transform_matrix(xf)
 
 
-# --- Water, boogers --------------------------------------------------------------------
+# --- Boogers ---------------------------------------------------------------------------
 
 
-func _surface(x: float) -> float:
-	return WATER_TOP + sin(clock * 1.9 + x * 0.031) * 1.6 + sin(clock * 1.2 - x * 0.013) * 1.2
-
-
-func _draw_water() -> void:
-	var pts := PackedVector2Array([Vector2(0, WATER_BOTTOM)])
-	var crest := PackedVector2Array()
-	var x := 0.0
-	while x <= W:
-		var y := _surface(x)
-		pts.append(Vector2(x, y))
-		crest.append(Vector2(x, y + 0.6))
-		x += 16.0
-	pts.append(Vector2(W, WATER_BOTTOM))
-	CekihLook.gradient_polygon(self, pts, Rect2(0, WATER_TOP - 3, W, WATER_BOTTOM - WATER_TOP + 3), _water)
-	for s in server.seats:
-		var cx := lane_x(s.slot)
-		var hull_w := TotemLayout.hull_width() * lane_scale(s.slot)
-		draw_rect(Rect2(cx - hull_w * 0.5 + 4, WATER_TOP + 2, hull_w, 10), Color(0.02, 0.05, 0.1, 0.3))
-	draw_polyline(crest, Color(0.82, 0.94, 1, 0.55), 1.1, true)
-	for s in server.seats:
-		var cx := lane_x(s.slot)
-		var hull_w := TotemLayout.hull_width() * lane_scale(s.slot)
-		for k in 9:
-			var fx := cx - hull_w * 0.5 + fmod(k * 23.0 + clock * 14.0 + s.slot * 9.0, hull_w + 10.0)
-			TotemArt.fill_ellipse(self, Vector2(fx, _surface(fx) + 1.0 + (k % 3)), Vector2(4.0 + (k % 3) * 2.0, 1.1),
-					Color(0.94, 0.98, 1, 0.35 + 0.25 * sin(clock * 3.0 + k)))
-	for k in 26:
-		var gx := fmod(k * 131.7 + clock * (12.0 + (k % 4) * 5.0), W + 40.0) - 20.0
-		var a := sin(clock * 4.0 + k * 1.7)
-		if a >= 0.3:
-			draw_rect(Rect2(gx, WATER_TOP + 5.0 + (k * 7) % 22, 3.0 + (k % 3) * 3.0, 0.9), Color(1, 1, 1, a * 0.6))
-
-
-func _draw_fx() -> void:
+## The flicked boogers, on [param ci] (the front layer).
+func _draw_fx(ci: CanvasItem) -> void:
 	var keep: Array[Dictionary] = []
 	for f in _fx:
 		var e: float = clock - f.at
@@ -414,7 +436,7 @@ func _draw_fx() -> void:
 		keep.append(f)
 		var at: Vector2 = f.from + f.v * e + Vector2(0, 450.0 * e * e)
 		var a := minf(1.0, (0.9 - e) / 0.12)
-		TotemArt.fill_ellipse(self, at, Vector2(3.4, 2.8), Color(0.61, 0.83, 0.35, a))
-		TotemArt.stroke_ellipse(self, at, Vector2(3.4, 2.8), Color(TotemArt.INK, a), 1.4)
-		draw_line(at + Vector2(-4, 0), at + Vector2(-12, 2), Color(1, 1, 1, 0.7 * a), 1.4, true)
+		TotemArt.fill_ellipse(ci, at, Vector2(3.4, 2.8), Color(0.61, 0.83, 0.35, a))
+		TotemArt.stroke_ellipse(ci, at, Vector2(3.4, 2.8), Color(TotemArt.INK, a), 1.4)
+		ci.draw_line(at + Vector2(-4, 0), at + Vector2(-12, 2), Color(1, 1, 1, 0.7 * a), 1.4, true)
 	_fx = keep

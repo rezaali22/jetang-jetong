@@ -2,14 +2,14 @@
 ## eight slanted score plates (P1-P4 left, P5-P8 right; P1's tag red with
 ## "KAMU"), the 02:00 timer between them (red and blinking in the last
 ## 30 s), the kill feed under the right plates (three lines, each fading
-## after 2.2 s) and the big slam banners (3-2-1-GO!, the sudden death
+## after 2.2 s) and the big slam banners (READY, GO!, the sudden death
 ## warning). "RUN OUT!" at the end is the shared [RunOutBanner].
 ##
 ## Example:
 ##   var hud := MeledakHud.new(8, 0)
 ##   stage.add_child(hud)
 ##   hud.set_score(2, 3)
-##   hud.banner("GO!", false, 0.9)
+##   hud.banner(ReadyGoConfig.GO_TEXT, false, 0.8)
 class_name MeledakHud
 extends Control
 

@@ -14,8 +14,8 @@ const DEFAULT_PATH := "res://assets/data/meledak_config.tres"
 @export_group("Round")
 ## How long the round lasts after GO!.
 @export_range(10.0, 600.0) var round_seconds: float = 120.0
-## The 3-2-1 before GO!: players may already walk, but not drop dynamite.
-@export_range(0.0, 10.0) var warmup_seconds: float = 3.0
+## "READY" before GO!: players may already walk, but not drop dynamite.
+@export_range(0.0, 10.0) var warmup_seconds: float = 2.0
 ## Logic ticks per second (fixed timestep; the same on every device).
 @export_range(10, 240) var ticks_per_second: int = 60
 ## Everything freezes this long when someone is caught (hit-stop).
@@ -191,6 +191,8 @@ const DEFAULT_PATH := "res://assets/data/meledak_config.tres"
 @export_range(-40.0, 6.0) var sfx_volume_db: float = -10.0
 ## "RUN OUT!" and its sound when the clock runs out, before the winner screen.
 @export var run_out: RunOutConfig
+## The referee's "READY" and "GO!" at the start of the round.
+@export var ready_go: ReadyGoConfig
 ## The results take taps only after this (presses mashed at the end don't close them).
 @export_range(0.0, 5.0) var result_tap_lock_seconds: float = 1.0
 

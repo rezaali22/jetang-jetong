@@ -50,8 +50,6 @@ const FLASH_CAP := 0.5
 const DUCK_FROM := 3
 const RESPAWN_PUFF := Color("ede6fa")
 ## Banner times (prototype ms / 1000).
-const COUNT_BANNER := 0.8
-const GO_BANNER := 0.9
 const SD_BANNER := 1.6
 
 var config: MeledakConfig
@@ -81,8 +79,9 @@ var _acc := 0.0
 var _clock := 0.0
 var _running := false
 var _paused := false
-var _shown_count := -1
+var _ready_shown := false
 var _run_out: RunOutBanner
+var _ready_go: ReadyGoSound
 ## Move keys held now, last pressed last.
 var _held: Array[Vector2i] = []
 var _rng := RandomNumberGenerator.new()
@@ -116,10 +115,12 @@ func _init(p_config: MeledakConfig, round_seed: int = -1, p_bot_difficulty: int 
 	_pickup = _player(config.pickup_sound, GameSettings.SFX_BUS, config.sfx_volume_db)
 	_beep = _player(null, GameSettings.SFX_BUS, config.sfx_volume_db)
 	_beep.max_polyphony = 4
+	_ready_go = ReadyGoSound.new(config.ready_go)
+	add_child(_ready_go)
 	_new_round()
 
 
-## Starts the round at its 3-2-1 (walking allowed, no dynamite yet).
+## Starts the round at its "READY" (walking allowed, no dynamite yet).
 func begin() -> void:
 	_running = true
 	_paused = false
@@ -184,6 +185,7 @@ func show_demo(what: String) -> void:
 
 
 func _new_round() -> void:
+	_ready_shown = false
 	state = MeledakArenaState.for_mode(config, _seed, bot_difficulty)
 	_inputs.resize(state.players.size())
 	_inputs.fill(null)
@@ -276,15 +278,13 @@ func _process(delta: float) -> void:
 	_run_out.advance(delta)
 
 
-## 3, 2, 1 through the warm-up (GO! comes with the phase change).
+## "READY" through the warm-up (GO! comes with the phase change).
 func _countdown() -> void:
-	if state.phase != MeledakArenaState.Phase.WARMUP:
+	if state.phase != MeledakArenaState.Phase.WARMUP or _ready_shown:
 		return
-	var n := ceili(config.warmup_seconds - state.warmup_time)
-	if n != _shown_count and n > 0:
-		_shown_count = n
-		hud.banner(str(n), false, COUNT_BANNER)
-		_tone(440.0, 0.12)
+	_ready_shown = true
+	hud.banner(ReadyGoConfig.READY_TEXT, false, config.warmup_seconds)
+	_ready_go.play_ready()
 
 
 func _sync_actors(delta: float, alpha: float) -> void:
@@ -330,8 +330,8 @@ func _dim_controls() -> void:
 func _on_phase(phase: MeledakArenaState.Phase) -> void:
 	match phase:
 		MeledakArenaState.Phase.PLAY:
-			hud.banner("GO!", false, GO_BANNER)
-			_tone(880.0, 0.25)
+			hud.banner(ReadyGoConfig.GO_TEXT, false, _ready_go.config.go_seconds)
+			_ready_go.play_go()
 			_music.play()
 		MeledakArenaState.Phase.DONE:
 			_music.stop()
@@ -550,6 +550,7 @@ func _set_paused(on: bool) -> void:
 	_paused = on
 	_music.stream_paused = on
 	_run_out.set_paused(on)
+	_ready_go.set_paused(on)
 	if on:
 		_held.clear()
 		touch.reset()
@@ -576,6 +577,7 @@ func _leave() -> void:
 	_running = false
 	_music.stop()
 	_run_out.stop()
+	_ready_go.stop()
 	_jingle.stop()
 	_sting.stop()
 	world.visible = false

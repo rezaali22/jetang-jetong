@@ -18,8 +18,9 @@ const DEFAULT_PATH := "res://assets/data/totem_config.tres"
 @export_range(5, 200) var totem_blocks: int = 50
 ## MAX_COLOR_RUN: no colour comes more than this many times in a row.
 @export_range(1, 10) var max_color_run: int = 3
-## COUNTDOWN: 3-2-1 before the timer runs, one number per step.
-@export_range(1, 5) var countdown_from: int = 3
+## COUNTDOWN: "READY" stays up countdown_from x count_step_seconds
+## before "GO!" and the timer.
+@export_range(1, 5) var countdown_from: int = 2
 @export_range(0.3, 2.0) var count_step_seconds: float = 1.0
 ## MAX_PLAYERS: people plus bots.
 @export_range(1, 8) var max_players: int = 8
@@ -112,6 +113,8 @@ const DEFAULT_PATH := "res://assets/data/totem_config.tres"
 ## "RUN OUT!" and its sound at the end of the round, with the totems
 ## wobbling, before the results.
 @export var run_out: RunOutConfig
+## The referee's "READY" and "GO!" at the start of the round.
+@export var ready_go: ReadyGoConfig
 
 
 ## The difficulty index of [param difficulty] (an id from [param bots]),
