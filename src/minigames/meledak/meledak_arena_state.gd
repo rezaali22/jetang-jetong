@@ -11,15 +11,17 @@
 ## Players are indices 0..n-1 (index 0 is P1). Humans are driven by a
 ## [MeledakInput] each; bots by [MeledakBot].
 ##
-## Two ways to play: Lawan Bot (P1 plus bots, at [member bot_difficulty]),
-## and Main Sendiri: P1 alone with [member ghosts] ([Ghost], moved by
-## [MeledakGhostBrain]) that never drop dynamite. A ghost caught in a blast
+## Ways to play ([method for_mode]): Main Sendiri, P1 alone with
+## [member ghosts] ([Ghost], moved by [MeledakGhostBrain]) that never drop
+## dynamite; Lawan Bot, the same ghosts plus one bot at [member bot_difficulty];
+## and players only (no ghosts), as multiplayer will be. A ghost caught in a blast
 ## scores [member MeledakConfig.ghost_points] for the stick's owner and
 ## comes back; a ghost touching a player catches it ([constant GHOST]).
 ##
 ## Example:
 ##   var state := MeledakArenaState.new(cfg, seed, [true, false, false])
 ##   var solo := MeledakArenaState.new(cfg, seed, [true], cfg.solo_ghost_count, 1)
+##   var vs := MeledakArenaState.for_mode(cfg, seed, 2)   # Lawan Bot: ghosts + one Jago bot
 ##   state.exploded.connect(func(cells, owner, center): print(cells.size()))
 ##   var inputs := [MeledakInput.new(), null, null]
 ##   for i in 60:
@@ -38,7 +40,7 @@ const FAR := 99.0
 ## The "killer" when a ghost catches a player (a pillar is -1).
 const GHOST := -2
 
-## The phase changed (WARMUP -> PLAY at GO!, PLAY -> DONE at TIME UP!).
+## The phase changed (WARMUP -> PLAY at GO!, PLAY -> DONE when the clock runs out).
 signal phase_changed(phase: Phase)
 ## Dynamite placed.
 signal bomb_placed(bomb: Bomb)
@@ -265,8 +267,9 @@ var _crate_near := PackedByteArray()
 ## [param seed] decides the crates and every later random choice.
 ## [param humans]: true for each player index driven by input (the rest are
 ## bots); defaults to P1 human, the rest bots.
-## [param ghost_count]: Main Sendiri's ghosts (0 in Lawan Bot); with any,
-## the arena uses [member MeledakConfig.solo_crate_chance].
+## [param ghost_count]: the ghosts (Main Sendiri and Lawan Bot; 0 with
+## players only); with any, the arena uses [member MeledakConfig.solo_crate_chance]
+## and the bots start away from the ghosts' spawns.
 ## [param player_count]: players in the round (-1: [member MeledakConfig.player_count]).
 func _init(p_config: MeledakConfig, seed: int, humans: Array = [true], ghost_count: int = 0, player_count: int = -1) -> void:
 	config = p_config
@@ -281,15 +284,45 @@ func _init(p_config: MeledakConfig, seed: int, humans: Array = [true], ghost_cou
 	_generate(config.solo_crate_chance if ghost_count > 0 else config.crate_chance, ghost_count > 0)
 	_build_spiral()
 	var count := config.player_count if player_count < 0 else player_count
-	for i in mini(count, config.spawns.size()):
+	var spots := _player_spawns(ghost_count > 0)
+	for i in mini(count, spots.size()):
 		var human: bool = i < humans.size() and humans[i]
-		players.append(Player.new(i, not human, Vector2i(config.spawns[i]), config))
+		players.append(Player.new(i, not human, spots[i], config))
 	for i in ghost_count:
 		ghosts.append(Ghost.new(i, Vector2i(config.ghost_spawns[i % config.ghost_spawns.size()]), config))
 	_bot = MeledakBot.new(self)
 	_ghost_brain = MeledakGhostBrain.new(self)
 	if config.warmup_seconds <= 0.0:
 		_set_phase(Phase.PLAY)
+
+
+## A round for one of the menu's modes, P1 the local player:
+## [param bot_difficulty] -1 is Main Sendiri (P1 alone against
+## [member MeledakConfig.solo_ghost_count] ghosts); 0 and up is Lawan Bot
+## (the same ghosts plus [member MeledakConfig.bot_count] bots at that level,
+## an index in [member BotConfig.difficulty_ids]).
+static func for_mode(p_config: MeledakConfig, seed: int, bot_difficulty: int) -> MeledakArenaState:
+	if bot_difficulty < 0:
+		return MeledakArenaState.new(p_config, seed, [true], p_config.solo_ghost_count, 1)
+	var s := MeledakArenaState.new(p_config, seed, [true], p_config.solo_ghost_count, 1 + p_config.bot_count)
+	s.bot_difficulty = bot_difficulty
+	return s
+
+
+## Where the players start, by index: [member MeledakConfig.spawns] as set,
+## or with ghosts ([param avoid_ghosts]) P1's spawn first and then the
+## spawns no ghost starts on, so no bot is caught at the whistle.
+func _player_spawns(avoid_ghosts: bool) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	var later: Array[Vector2i] = []
+	for i in config.spawns.size():
+		var c := Vector2i(config.spawns[i])
+		if i == 0 or not avoid_ghosts or not config.ghost_spawns.has(Vector2(c)):
+			out.append(c)
+		else:
+			later.append(c)
+	out.append_array(later)
+	return out
 
 
 # --- Queries -----------------------------------------------------------------
@@ -373,9 +406,9 @@ func ghost(index: int) -> Ghost:
 	return ghosts[index]
 
 
-## True in Main Sendiri (ghosts instead of bots).
+## True in Main Sendiri: P1 alone (against ghosts), nobody to rank against.
 func is_solo() -> bool:
-	return not ghosts.is_empty()
+	return players.size() == 1
 
 
 ## A key for (c, r) in dictionaries.

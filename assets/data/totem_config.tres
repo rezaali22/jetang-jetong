@@ -1,13 +1,14 @@
 [gd_resource type="Resource" script_class="TotemConfig" format=3]
 
 [ext_resource type="Script" path="res://src/minigames/totem/totem_config.gd" id="1_cfg"]
-[ext_resource type="Texture2D" path="res://assets/images/minigames/totem_bg_jembatan.png" id="2_bridge"]
-[ext_resource type="Texture2D" path="res://assets/images/minigames/totem_bg_pantai.png" id="3_beach"]
+[ext_resource type="Texture2D" path="res://assets/images/minigames/totem_bg_pelabuhan.jpg" id="2_port"]
+[ext_resource type="Texture2D" path="res://assets/images/minigames/totem_bg_peta.jpg" id="3_map"]
 [ext_resource type="Texture2D" path="res://assets/images/minigames/totem_crates.png" id="4_crates"]
 [ext_resource type="AudioStream" uid="uid://6d2eerfvwi4" path="res://assets/audio/ingame/retro_arcade_comedy_funk_smooth.mp3" id="5_music"]
 [ext_resource type="AudioStream" uid="uid://dx57d37efdyid" path="res://assets/audio/ingame/result_brass_funk_citypop.mp3" id="6_result"]
 [ext_resource type="AudioStream" uid="uid://c4j42ao14ij6s" path="res://assets/audio/ingame/sfx_cekih_benar_v3.mp3" id="7_finish"]
 [ext_resource type="AudioStream" uid="uid://bfa1d2vvvn6cr" path="res://assets/audio/ingame/sfx_cekih_salah_tetot.mp3" id="8_wrong"]
+[ext_resource type="Resource" path="res://assets/data/run_out.tres" id="9_runout"]
 
 [resource]
 script = ExtResource("1_cfg")
@@ -21,15 +22,14 @@ stun_seconds = 0.5
 chord_window_ms = 22
 drop_seconds = 0.08
 finish_gag_seconds = 1.5
-stop_seconds = 1.35
 go_seconds = 0.7
 rush_seconds = 10.0
 tutorial_seconds = 4.0
 result_tap_lock_seconds = 1.0
 visible_slots = 14
-backdrops = Array[Texture2D]([ExtResource("2_bridge"), ExtResource("3_beach")])
-backdrop_keys = PackedStringArray("TOTEM_BG_BRIDGE", "TOTEM_BG_BEACH")
-backdrop_crop = PackedFloat32Array(0.5, 0.3)
+backdrops = Array[Texture2D]([ExtResource("2_port"), ExtResource("3_map")])
+backdrop_keys = PackedStringArray("TOTEM_BG_PORT", "TOTEM_BG_MAP")
+backdrop_crop = PackedFloat32Array(0.5, 0.5)
 crates = ExtResource("4_crates")
 bot_count = 1
 bot_rate = PackedFloat32Array(2.2, 3.2, 4.5)
@@ -46,3 +46,4 @@ sfx_volume_db = 0.0
 bot_sfx_db = -9.0
 hit_pitches = PackedFloat32Array(392, 523, 659)
 hit_volume_db = -10.0
+run_out = ExtResource("9_runout")

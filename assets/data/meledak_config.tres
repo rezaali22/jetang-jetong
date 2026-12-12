@@ -8,6 +8,7 @@
 [ext_resource type="AudioStream" path="res://assets/audio/ui/click_alt.mp3" id="6_place"]
 [ext_resource type="AudioStream" path="res://assets/audio/ui/select_wung.mp3" id="7_pickup"]
 [ext_resource type="PackedScene" path="res://assets/models/meledak/koboi.glb" id="8_koboi"]
+[ext_resource type="Resource" path="res://assets/data/run_out.tres" id="9_runout"]
 
 [resource]
 script = ExtResource("1_cfg")
@@ -93,3 +94,4 @@ sfx_volume_db = -10.0
 result_tap_lock_seconds = 1.0
 koboi_model = ExtResource("8_koboi")
 koboi_scale = 1.25
+run_out = ExtResource("9_runout")

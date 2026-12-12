@@ -1,6 +1,7 @@
 [gd_resource type="Resource" script_class="MinigameRoundConfig" format=3]
 
 [ext_resource type="Script" path="res://src/minigames/minigame_round_config.gd" id="1_round"]
+[ext_resource type="Resource" path="res://assets/data/run_out.tres" id="2_runout"]
 
 [resource]
 script = ExtResource("1_round")
@@ -12,3 +13,4 @@ go_seconds = 0.6
 lane_full_taps = 70
 bot_taps_per_second = PackedFloat32Array(3.5, 5, 6.5)
 bot_tap_jitter = 0.35
+run_out = ExtResource("2_runout")

@@ -28,7 +28,7 @@ const CARD_IN_DELAY := 0.35
 const CARD_IN_SECONDS := 0.45
 
 var config: MeledakConfig
-## Main Sendiri's wording (ghosts) rather than Lawan Bot's.
+## Main Sendiri's wording (ghosts) rather than Lawan Bot's (the bot and the ghosts).
 var solo := false
 ## Stays until Back, with no time limit (dev screenshots).
 var hold := false
@@ -145,7 +145,7 @@ class _Card extends Control:
 		draw_style_box(ledge, Rect2(Vector2(0, 10), size))
 		draw_style_box(sb, r)
 		var baloo := MeledakLook.baloo(800)
-		_centered(baloo, owner_view.tr("MELEDAK_RULE_SOLO" if owner_view.solo else "MELEDAK_RULE"), 30, RULE, Rect2(0, 26, size.x, 34))
+		_centered(baloo, owner_view.tr("MELEDAK_RULE_SOLO" if owner_view.solo else "MELEDAK_RULE_BOT"), 30, RULE, Rect2(0, 26, size.x, 34))
 		for i in 2:
 			var col := Rect2(40.0 + i * (size.x - 80.0 - 330.0), 92, 330, 210)
 			var tex := owner_view._pad if i == 0 else owner_view._button

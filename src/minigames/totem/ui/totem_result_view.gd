@@ -5,7 +5,7 @@
 ## (finish time, or containers left, and misses). A line under the card says
 ## a tap goes back to the game picker (the view decides when taps count).
 ## Alone (Main Sendiri) there is nobody to beat: the title is "SELESAI!"
-## with the time, or "WAKTU HABIS!" with the containers left (and nobody dances).
+## with the time, or "RUN OUT!" with the containers left (and nobody dances).
 ##
 ## Display only: the view hands it the standings.
 ##
@@ -139,7 +139,7 @@ func _draw_title(e: float) -> void:
 	draw_string(sans, Vector2(TITLE.position.x, 158), sub, HORIZONTAL_ALIGNMENT_CENTER, TITLE.size.x, 17, Color("ede6fa"))
 
 
-## "P1 MENANG!", "JUARA BARENG!", or alone "SELESAI!" / "WAKTU HABIS!".
+## "P1 MENANG!", "JUARA BARENG!", or alone "SELESAI!" / "RUN OUT!".
 func _title() -> String:
 	if _solo:
 		return tr("TOTEM_FINISH") if not _rows.is_empty() and _rows[0].is_finished() else tr("TOTEM_TIME_UP")

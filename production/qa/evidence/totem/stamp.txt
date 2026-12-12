@@ -1,0 +1,8 @@
+Reviewed-Content-Hash: src/minigames/totem/totem_layout.gd 760e5f2b9170752b8775dba9fef59d13c3d00a19
+Reviewed-Content-Hash: src/minigames/totem/totem_config.gd d2c7667aefafeaef133ccfdb599cf4143d1f964e
+Reviewed-Content-Hash: src/minigames/totem/ui/totem_world.gd d6e5f9a627a02e5c8d8225cb314e73dcacb03be5
+Reviewed-Content-Hash: src/minigames/totem/ui/totem_hud.gd d4c24786c46cd665b8cd2061c1839fddc01b8ad8
+Reviewed-Content-Hash: src/minigames/totem/ui/totem_result_view.gd 2d2ad1518e32bcfd9d8fe8c2c62ab5c19f1fee2f
+Reviewed-Content-Hash: src/minigames/totem/totem_view.gd 145e518aae721bd15faf6ac408c7db0984ca19dc
+Reviewed-Content-Hash: assets/data/totem_config.tres 69a657e06ddde1b1c1298365da64254e1e6b87a1
+Reviewed-Content-Hash: assets/data/menu_strings.csv f55636bd6065152f8ea68cb6d39a39d6ff4a5e18

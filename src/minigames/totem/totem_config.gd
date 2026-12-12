@@ -37,8 +37,6 @@ const DEFAULT_PATH := "res://assets/data/totem_config.tres"
 ## FINISH_GAG: once everyone is done the round still runs this long, so
 ## the last cowgirl can pick her nose and flick it.
 @export_range(0.0, 5.0) var finish_gag_seconds: float = 1.5
-## STOP_MS: "STOP!" and the wobbling totems show this long before the results.
-@export_range(0.0, 5.0) var stop_seconds: float = 1.35
 ## "MULAI!" stays over the start of play this long.
 @export_range(0.2, 2.0) var go_seconds: float = 0.7
 ## MUSIC_RUSH_MS: the timer turns red and the music speeds up from here.
@@ -73,7 +71,7 @@ const DEFAULT_PATH := "res://assets/data/totem_config.tres"
 ## fit beside the local one).
 @export_range(0.3, 2.0) var side_max_scale: float = 1.0
 ## Room between the local player's lane and its neighbours (stage px).
-@export_range(0.0, 60.0) var lane_gap: float = 12.0
+@export_range(0.0, 60.0) var lane_gap: float = 20.0
 ## Three or more seats: the others' lanes are darkened this much, so the
 ## local totem stands out.
 @export_range(0.0, 0.8) var side_dim: float = 0.22
@@ -111,6 +109,9 @@ const DEFAULT_PATH := "res://assets/data/totem_config.tres"
 ## The blip of a right press, per lane colour (Hz); its volume.
 @export var hit_pitches: PackedFloat32Array = PackedFloat32Array([392.0, 523.0, 659.0])
 @export var hit_volume_db: float = -10.0
+## "RUN OUT!" and its sound at the end of the round, with the totems
+## wobbling, before the results.
+@export var run_out: RunOutConfig
 
 
 ## The difficulty index of [param difficulty] (an id from [param bots]),

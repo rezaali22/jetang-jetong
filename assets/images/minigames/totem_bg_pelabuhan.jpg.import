@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cup6cymjrn6ue"
-path="res://.godot/imported/totem_bg_jembatan.png-df612b84b562459866d68b138448658c.ctex"
+uid="uid://dabjcsljaaeiy"
+path="res://.godot/imported/totem_bg_pelabuhan.jpg-7ed5dffadb2009f31a390eff7ad539f8.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/images/minigames/totem_bg_jembatan.png"
-dest_files=["res://.godot/imported/totem_bg_jembatan.png-df612b84b562459866d68b138448658c.ctex"]
+source_file="res://assets/images/minigames/totem_bg_pelabuhan.jpg"
+dest_files=["res://.godot/imported/totem_bg_pelabuhan.jpg-7ed5dffadb2009f31a390eff7ad539f8.ctex"]
 
 [params]
 

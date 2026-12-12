@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="RunOutConfig" format=3]
+
+[ext_resource type="Script" path="res://src/minigames/run_out_config.gd" id="1_cfg"]
+[ext_resource type="AudioStream" path="res://assets/audio/ingame/sfx_run_out.ogg" id="2_sound"]
+
+[resource]
+script = ExtResource("1_cfg")
+sound = ExtResource("2_sound")
+volume_db = 0.0
+hold_seconds = 2.4
+veil_alpha = 0.5

@@ -37,6 +37,10 @@ enum CountStyle { NUMBERS, READY }
 ## bot does not move like a metronome.
 @export_range(0.0, 0.9) var bot_tap_jitter: float = 0.35
 
+@export_group("End")
+## "RUN OUT!" and its sound when the taps are over, before the result.
+@export var run_out: RunOutConfig
+
 
 ## The bot's taps a second for [param difficulty] (an id from [param bots]).
 func bot_rate(bots: BotConfig, difficulty: String) -> float:

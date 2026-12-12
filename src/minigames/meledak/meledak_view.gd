@@ -6,9 +6,10 @@
 ## [MeledakInput]; the rules run in a [MeledakArenaState], stepped at a
 ## fixed rate ([member MeledakConfig.ticks_per_second]); drawing only reads it.
 ##
-## Two modes: Lawan Bot (P1 against seven bots at the picked level) and
-## Main Sendiri (P1 alone against ghosts, [MeledakGhostActor], scoring for
-## each one blown up).
+## Two modes, both with ghosts ([MeledakGhostActor]) that score for each one
+## blown up: Main Sendiri (P1 alone against them) and Lawan Bot (P1 and one
+## bot at the picked level among them, ranked at the end). Multiplayer, when
+## it comes, has players only.
 ##
 ## The 3D draws straight into the screen under this Control (sharpest on a
 ## phone), so the menu hides its pages while MELEDAK is up, as for CEKIH.
@@ -52,9 +53,6 @@ const RESPAWN_PUFF := Color("ede6fa")
 const COUNT_BANNER := 0.8
 const GO_BANNER := 0.9
 const SD_BANNER := 1.6
-const TIME_UP_BANNER := 1.7
-## From TIME UP! to the winner screen.
-const RESULTS_AFTER := 1.9
 
 var config: MeledakConfig
 var state: MeledakArenaState
@@ -84,7 +82,7 @@ var _clock := 0.0
 var _running := false
 var _paused := false
 var _shown_count := -1
-var _results_in := -1.0
+var _run_out: RunOutBanner
 ## Move keys held now, last pressed last.
 var _held: Array[Vector2i] = []
 var _rng := RandomNumberGenerator.new()
@@ -101,7 +99,7 @@ var _dead_puffed := {}
 
 ## [param round_seed] decides the crates and every random choice (-1: random).
 ## [param p_bot_difficulty]: Lawan Bot's level (index in
-## [member BotConfig.difficulty_ids]); -1 plays Main Sendiri (ghosts, no bots).
+## [member BotConfig.difficulty_ids]); -1 plays Main Sendiri (ghosts, no bot).
 func _init(p_config: MeledakConfig, round_seed: int = -1, p_bot_difficulty: int = -1) -> void:
 	config = p_config
 	bot_difficulty = p_bot_difficulty
@@ -143,7 +141,8 @@ func handle_back() -> bool:
 
 ## Dev/screenshots: plays the round on its own (P1 too) up to [param what]
 ## and holds there: "play" (a moment into the fighting), "sudden" (the
-## first shrink wave under way), "result" (the winner screen).
+## first shrink wave under way), "runout" ("RUN OUT!" just up), "result"
+## (the winner screen).
 func show_demo(what: String) -> void:
 	begin()
 	state.players[LOCAL].is_bot = true
@@ -151,8 +150,10 @@ func show_demo(what: String) -> void:
 	match what:
 		"sudden":
 			until = config.warmup_seconds + config.shrink_every_seconds + 6.0
+		"runout":
+			until = config.warmup_seconds + config.round_seconds
 		"result":
-			until = config.warmup_seconds + config.round_seconds + RESULTS_AFTER + 0.5
+			until = config.warmup_seconds + config.round_seconds + _run_out.config.hold_seconds + 0.5
 	# Only the rules until the last two seconds, which are drawn in full.
 	var dt := config.tick_seconds()
 	var t := 0.0
@@ -165,20 +166,25 @@ func show_demo(what: String) -> void:
 	marks.clear()
 	_queued_beeps.clear()
 	if state.phase == MeledakArenaState.Phase.DONE:
-		_results_in = minf(_results_in, until - t)
+		_run_out.advance(maxf(0.0, t - (config.warmup_seconds + config.round_seconds)))
 	while t < until:
 		_process(dt)
 		t += dt
 	if what == "result" and _results == null:
 		_show_results()
+	elif what == "runout":
+		# Kills' hitstops push the end past the clock: play on to it.
+		var guard := ceili(10.0 / dt)
+		while state.phase != MeledakArenaState.Phase.DONE and guard > 0:
+			_process(dt)
+			guard -= 1
+		for i in ceili(0.4 / dt):
+			_process(dt)
+		_set_paused(true)
 
 
 func _new_round() -> void:
-	if bot_difficulty < 0:
-		state = MeledakArenaState.new(config, _seed, [true], config.solo_ghost_count, 1)
-	else:
-		state = MeledakArenaState.new(config, _seed, [true])
-		state.bot_difficulty = bot_difficulty
+	state = MeledakArenaState.for_mode(config, _seed, bot_difficulty)
 	_inputs.resize(state.players.size())
 	_inputs.fill(null)
 	_inputs[LOCAL] = input
@@ -212,6 +218,9 @@ func _new_round() -> void:
 	touch.dropped.connect(func() -> void: input.drop = true)
 	touch.direction_changed.connect(_on_pad)
 	_stage.add_child(touch)
+	_run_out = RunOutBanner.new(config.run_out)
+	_run_out.done.connect(_show_results)
+	add_child(_run_out)
 	state.phase_changed.connect(_on_phase)
 	state.bomb_placed.connect(_on_bomb_placed)
 	state.exploded.connect(_on_exploded)
@@ -264,10 +273,7 @@ func _process(delta: float) -> void:
 	hud.step(delta)
 	_dim_controls()
 	_play_beeps(delta)
-	if _results_in >= 0.0:
-		_results_in -= delta
-		if _results_in < 0.0:
-			_show_results()
+	_run_out.advance(delta)
 
 
 ## 3, 2, 1 through the warm-up (GO! comes with the phase change).
@@ -330,11 +336,7 @@ func _on_phase(phase: MeledakArenaState.Phase) -> void:
 		MeledakArenaState.Phase.DONE:
 			_music.stop()
 			touch.reset()
-			hud.banner("TIME UP!", false, TIME_UP_BANNER)
-			_tone(523.0, 0.2)
-			_tone(392.0, 0.2, 0.2)
-			_tone(262.0, 0.4, 0.4)
-			_results_in = RESULTS_AFTER
+			_run_out.show_banner()
 
 
 func _on_arena_shrinking(_wave: int) -> void:
@@ -547,6 +549,7 @@ func _notification(what: int) -> void:
 func _set_paused(on: bool) -> void:
 	_paused = on
 	_music.stream_paused = on
+	_run_out.set_paused(on)
 	if on:
 		_held.clear()
 		touch.reset()
@@ -572,6 +575,7 @@ func _ask_quit() -> void:
 func _leave() -> void:
 	_running = false
 	_music.stop()
+	_run_out.stop()
 	_jingle.stop()
 	_sting.stop()
 	world.visible = false

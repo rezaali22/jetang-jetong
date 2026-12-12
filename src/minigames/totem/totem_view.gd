@@ -1,7 +1,7 @@
 ## The TOTEM screen: unload your 50-container totem from the bottom by
 ## pressing the bottom container's colour on the dingdong, fastest wins,
 ## 30 seconds. From the prototype (claude.ai artifact "Totem – Jetang
-## Jetong"): the "GET READY!" band with 3-2-1, "MULAI!", play, "STOP!"
+## Jetong"): the "GET READY!" band with 3-2-1, "MULAI!", play, "RUN OUT!"
 ## with the totems wobbling, then the results, which stay until the player
 ## taps (as CEKIH's) and then go back to the game picker.
 ##
@@ -44,6 +44,7 @@ var _world: TotemWorld
 var _hud: TotemHud
 var _controller: CekihController
 var _results: TotemResultView
+var _run_out: RunOutBanner
 var _music: AudioStreamPlayer
 var _result_music: AudioStreamPlayer
 var _finish_sfx: AudioStreamPlayer
@@ -57,7 +58,7 @@ var _rng := RandomNumberGenerator.new()
 var _paused := false
 var _clock := 0.0
 var _shown_count := -1
-## Clock when STOP showed (the results follow after stop_seconds); -1 none.
+## Clock when "RUN OUT!" came up (the results follow when it is done); -1 none.
 var _stop_at := -1.0
 var _standings: Array[TotemServer.Seat] = []
 ## On the results: taps count once this reaches 0 (seconds; -1 = not on them).
@@ -92,6 +93,7 @@ func _init(p_config: TotemConfig, p_server: TotemServer, level_names: PackedStri
 
 ## Starts the round at the 3-2-1.
 func begin() -> void:
+	_run_out.stop()
 	_results.visible = false
 	_stop_at = -1.0
 	_tap_lock_left = -1.0
@@ -126,7 +128,7 @@ func handle_back() -> bool:
 ## Dev/screenshots: plays the round on its own up to [param what] and holds
 ## there: "play" (a few seconds in), "wrong" (P1 just pressed a wrong
 ## colour), "finish" (the first seat has just cleared its totem and its
-## cowgirl is mid-gag), "stop" (STOP!), "result" (the results, held).
+## cowgirl is mid-gag), "stop" ("RUN OUT!"), "result" (the results, held).
 ## P1 presses on its own too, from [param demo_seed].
 func show_demo(what: String, demo_seed: int = 7) -> void:
 	_rng.seed = demo_seed
@@ -200,8 +202,7 @@ func _step(delta: float) -> void:
 		if _release_at[lane] > 0.0 and _clock >= _release_at[lane]:
 			_release_at[lane] = 0.0
 			_controller.set_down(lane, false)
-	if _stop_at >= 0.0 and _tap_lock_left < 0.0 and _clock - _stop_at >= config.stop_seconds:
-		_show_results()
+	_run_out.advance(delta)
 	if _tap_lock_left > 0.0:
 		_tap_lock_left = maxf(0.0, _tap_lock_left - delta)
 		if _tap_lock_left == 0.0:
@@ -225,6 +226,9 @@ func _build() -> void:
 	_stage.add_child(_controller)
 	_hud = TotemHud.new(config, server, _level_names, LOCAL_SLOT)
 	_stage.add_child(_hud)
+	_run_out = RunOutBanner.new(config.run_out)
+	_run_out.done.connect(_show_results)
+	add_child(_run_out)
 	_results = TotemResultView.new()
 	_results.visible = false
 	add_child(_results)
@@ -325,7 +329,7 @@ func _on_round_ended(standings: Array) -> void:
 	_standings.assign(standings)
 	_music.stop()
 	_world.stopped = true
-	_hud.banner(tr("TOTEM_STOP"), true)
+	_run_out.show_banner()
 	_stop_at = _clock
 	_held_by.clear()
 	for lane in TotemRules.LANES:
@@ -334,7 +338,6 @@ func _on_round_ended(standings: Array) -> void:
 
 
 func _show_results() -> void:
-	_hud.banner("", false)
 	_world.results = true
 	_results.show_standings(_standings, server.colors.size(), _level_names, _hud.backdrop_name)
 	_world.champs = _results.champion_slots()
@@ -457,6 +460,7 @@ func _set_paused(on: bool) -> void:
 	_paused = on
 	_music.stream_paused = on
 	_result_music.stream_paused = on
+	_run_out.set_paused(on)
 
 
 func _ask_quit() -> void:
@@ -469,6 +473,7 @@ func _ask_quit() -> void:
 		_confirm.close()
 		_confirm = null
 		_music.stop()
+		_run_out.stop()
 		left.emit())
 	_confirm.cancelled.connect(func() -> void:
 		_confirm = null

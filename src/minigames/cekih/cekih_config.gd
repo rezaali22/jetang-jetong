@@ -111,6 +111,8 @@ const DEFAULT_PATH := "res://assets/data/cekih_config.tres"
 @export var sfx_volume_db: float = 0.0
 ## The music dips by this much while a sound effect plays (about 30%).
 @export_range(-24.0, 0.0) var music_duck_db: float = -3.1
+## "RUN OUT!" and its sound at the end of the round, before the results.
+@export var run_out: RunOutConfig
 
 
 ## The difficulty index of [param difficulty] (an id from [param bots]),

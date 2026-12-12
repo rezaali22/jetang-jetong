@@ -2,7 +2,7 @@
 ## runs a stand-in ([TapRound]): an intro card (the minigame's tile, how to
 ## play, who you face), a countdown ("READY?" or 3-2-1, then "GO!"), ten
 ## seconds of tapping as fast as you can (in Lawan Bot a lane race against
-## the bot), then the result with "Main lagi" and "Pilih minigame".
+## the bot), "RUN OUT!", then the result with "Main lagi" and "Pilih minigame".
 ## After the title intro and Get Ready the menu calls [method begin_now],
 ## which skips the intro card.
 ##
@@ -54,6 +54,7 @@ var _again: Button
 var _start: Button
 var _paused := false
 var _confirm: PlayConfirm
+var _run_out: RunOutBanner
 
 
 ## [param bot] is the Lawan Bot choice, or null for Main Sendiri.
@@ -87,6 +88,9 @@ func _init(p_catalog: MinigameCatalog, p_config: MinigameRoundConfig, p_minigame
 	body.add_child(_play)
 	_result = _build_result()
 	body.add_child(_result)
+	_run_out = RunOutBanner.new(_config.run_out)
+	_run_out.done.connect(_show_result)
+	add_child(_run_out)
 	_show(_intro)
 
 
@@ -110,6 +114,9 @@ func handle_back() -> bool:
 		_confirm = null
 		_paused = false
 		return true
+	if _run_out.is_counting():
+		# "RUN OUT!" is up: the result comes by itself.
+		return true
 	if tap_round.phase == TapRound.Phase.COUNTDOWN or tap_round.phase == TapRound.Phase.PLAY:
 		_ask_quit()
 	else:
@@ -117,7 +124,8 @@ func handle_back() -> bool:
 	return true
 
 
-## Dev/screenshots: jumps to "play" (mid-race) or "result".
+## Dev/screenshots: jumps to "play" (mid-race), "runout" ("RUN OUT!" up,
+## held) or "result".
 func show_demo(what: String) -> void:
 	tap_round.start()
 	tap_round.phase = TapRound.Phase.PLAY
@@ -126,19 +134,28 @@ func show_demo(what: String) -> void:
 	tap_round.bot_taps = 27 if tap_round.has_bot else 0
 	_show(_play)
 	_count_veil.visible = false
-	if what == "result":
+	if what == "result" or what == "runout":
 		tap_round.time_left = 0.0
 		tap_round.player_taps = 58
 		tap_round.bot_taps = 51 if tap_round.has_bot else 0
 		tap_round.phase = TapRound.Phase.DONE
-		_show_result()
+		if what == "result":
+			_show_result()
+		else:
+			_sync_play()
+			_tap.disabled = true
+			_run_out.show_banner()
+			_paused = true
 	else:
 		_sync_play()
 		_paused = true
 
 
 func _process(delta: float) -> void:
-	if _paused or tap_round.phase == TapRound.Phase.READY or tap_round.phase == TapRound.Phase.DONE:
+	if _paused:
+		return
+	_run_out.advance(delta)
+	if tap_round.phase == TapRound.Phase.READY or tap_round.phase == TapRound.Phase.DONE:
 		return
 	var was := tap_round.phase
 	tap_round.advance(delta)
@@ -167,7 +184,7 @@ func _process(delta: float) -> void:
 			_sync_play()
 			_tap.disabled = true
 			finished.emit(minigame_id, tap_round)
-			_show_result()
+			_run_out.show_banner()
 
 
 func _notification(what: int) -> void:
@@ -223,6 +240,7 @@ func _build_intro() -> VBoxContainer:
 
 
 func _begin() -> void:
+	_run_out.stop()
 	tap_round.start()
 	_shown_count = -1
 	_paused = false

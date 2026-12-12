@@ -1,0 +1,5 @@
+Reviewed-Content-Hash: src/minigames/meledak/meledak_arena_state.gd e77e7d108f0892679daa229ddc038d75d54f1de1
+Reviewed-Content-Hash: src/minigames/meledak/meledak_config.gd aa3465c05714b3060a96a2da7221e17ba9c1d2e0
+Reviewed-Content-Hash: src/minigames/meledak/meledak_view.gd d44015e06f89858ed0a03204f0a73240b3b82835
+Reviewed-Content-Hash: src/minigames/meledak/ui/meledak_tutorial.gd 238bc812b6d5a31bb070758563b608bd44434a75
+Reviewed-Content-Hash: assets/data/menu_strings.csv f55636bd6065152f8ea68cb6d39a39d6ff4a5e18

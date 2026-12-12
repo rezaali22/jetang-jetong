@@ -1,6 +1,7 @@
 ## MELEDAK's two modes: Main Sendiri (P1 alone against ghosts that never
 ## drop dynamite; a ghost blown up scores for P1 and comes back, a ghost's
-## touch catches P1) and Lawan Bot (bots at the picked level, no ghosts).
+## touch catches P1) and Lawan Bot (the same ghosts plus one bot at the
+## picked level).
 extends GdUnitTestSuite
 
 const SEED := 4242
@@ -51,7 +52,7 @@ func test_solo_round_has_only_p1_and_the_ghosts() -> void:
 		assert_int(s.tile_at(g.cell)).is_equal(MeledakArenaState.Tile.EMPTY)
 
 
-func test_lawan_bot_round_has_bots_and_no_ghosts() -> void:
+func test_field_without_ghosts_has_bots_and_no_ghosts() -> void:
 	# Arrange
 	var cfg := MeledakConfig.new()
 
@@ -62,6 +63,53 @@ func test_lawan_bot_round_has_bots_and_no_ghosts() -> void:
 	assert_int(s.players.size()).is_equal(cfg.player_count)
 	assert_bool(s.player(1).is_bot).is_true()
 	assert_bool(s.is_solo()).is_false()
+
+
+func test_main_sendiri_mode_is_p1_alone_with_the_ghosts() -> void:
+	# Arrange
+	var cfg := MeledakConfig.new()
+
+	# Act
+	var s := MeledakArenaState.for_mode(cfg, SEED, -1)
+
+	# Assert
+	assert_int(s.players.size()).is_equal(1)
+	assert_bool(s.player(0).is_bot).is_false()
+	assert_int(s.ghosts.size()).is_equal(cfg.solo_ghost_count)
+	assert_bool(s.is_solo()).is_true()
+
+
+func test_lawan_bot_mode_has_the_ghosts_and_one_bot_at_the_picked_level() -> void:
+	# Arrange
+	var cfg := MeledakConfig.new()
+	var level := 2
+
+	# Act
+	var s := MeledakArenaState.for_mode(cfg, SEED, level)
+
+	# Assert
+	assert_int(s.players.size()).is_equal(1 + cfg.bot_count)
+	assert_int(cfg.bot_count).is_equal(1)
+	assert_bool(s.player(0).is_bot).is_false()
+	assert_bool(s.player(1).is_bot).is_true()
+	assert_int(s.bot_difficulty).is_equal(level)
+	assert_int(s.ghosts.size()).is_equal(cfg.solo_ghost_count)
+	assert_bool(s.is_solo()).is_false()
+
+
+func test_bots_beside_ghosts_never_start_on_a_ghost_spawn() -> void:
+	# Arrange
+	var cfg := MeledakConfig.new()
+	cfg.bot_count = 3
+
+	# Act
+	var s := MeledakArenaState.for_mode(cfg, SEED, 1)
+
+	# Assert
+	assert_int(s.players.size()).is_equal(4)
+	assert_vector(Vector2(s.player(0).cell)).is_equal(cfg.spawns[0])
+	for i in range(1, s.players.size()):
+		assert_bool(cfg.ghost_spawns.has(Vector2(s.player(i).cell))).is_false()
 
 
 func test_blast_on_ghost_scores_for_the_owner() -> void:

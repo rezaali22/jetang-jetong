@@ -7,6 +7,7 @@
 [ext_resource type="AudioStream" path="res://assets/audio/ingame/sfx_cekih_benar_v3.mp3" id="5_right"]
 [ext_resource type="AudioStream" path="res://assets/audio/ingame/sfx_cekih_salah_tetot.mp3" id="6_wrong"]
 [ext_resource type="AudioStream" uid="uid://dx57d37efdyid" path="res://assets/audio/ingame/result_brass_funk_citypop.mp3" id="7_result"]
+[ext_resource type="Resource" path="res://assets/data/run_out.tres" id="8_runout"]
 
 [resource]
 script = ExtResource("1_cfg")
@@ -50,3 +51,4 @@ correct_sound = ExtResource("5_right")
 wrong_sound = ExtResource("6_wrong")
 sfx_volume_db = 0.0
 music_duck_db = -3.1
+run_out = ExtResource("8_runout")

@@ -1,5 +1,5 @@
-## The CEKIH results (the design's "waktu habis, hasil" screen): "WAKTU
-## HABIS!" with three cards on the left, the "HASIL" board on the right
+## The CEKIH results (the design's "waktu habis, hasil" screen): "RUN
+## OUT!" with three cards on the left, the "HASIL" board on the right
 ## listing every participant by score (equal scores share a place) with
 ## their right and wrong counts, and a line saying a tap goes back to the
 ## game picker. Rows get shorter as more players fit (1-4, 5-6, 7-8).

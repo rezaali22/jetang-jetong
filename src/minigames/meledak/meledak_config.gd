@@ -142,6 +142,8 @@ const DEFAULT_PATH := "res://assets/data/meledak_config.tres"
 @export var bot_arrive_margin_after: float = 0.55
 ## Difficulty used when a round has no pick (dev views, tests).
 @export_range(0, 2) var default_bot_difficulty: int = 1
+## Bots in a Lawan Bot round, beside the ghosts, all at the picked level.
+@export_range(1, 7) var bot_count: int = 1
 
 @export_group("Main Sendiri (ghosts)")
 ## Main Sendiri: P1 alone in the arena with ghosts that wander and chase
@@ -187,6 +189,8 @@ const DEFAULT_PATH := "res://assets/data/meledak_config.tres"
 ## Picking up a power-up.
 @export var pickup_sound: AudioStream
 @export_range(-40.0, 6.0) var sfx_volume_db: float = -10.0
+## "RUN OUT!" and its sound when the clock runs out, before the winner screen.
+@export var run_out: RunOutConfig
 ## The results take taps only after this (presses mashed at the end don't close them).
 @export_range(0.0, 5.0) var result_tap_lock_seconds: float = 1.0
 

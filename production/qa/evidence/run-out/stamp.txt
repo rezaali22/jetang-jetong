@@ -1,0 +1,8 @@
+Reviewed-Content-Hash: src/minigames/run_out_banner.gd 08fc47b2fea582d8516455cc744aab8a11bf212e
+Reviewed-Content-Hash: src/minigames/run_out_config.gd 473fdb9f737d006d36151180988b5a8118661a7f
+Reviewed-Content-Hash: assets/data/run_out.tres b899b5b8ac890bd83a55f9fa3b9f4ab18f6c6534
+Reviewed-Content-Hash: src/minigames/cekih/cekih_view.gd 95dc9dacb439f23937cd555d2f27d267c8da769e
+Reviewed-Content-Hash: src/minigames/totem/totem_view.gd 89d94bf16327875dbce35b4ee5e81abd3b2041f0
+Reviewed-Content-Hash: src/minigames/meledak/meledak_view.gd 90090b41e30ff996e92ebb07abc3d16bda319e35
+Reviewed-Content-Hash: src/minigames/minigame_round_view.gd 50bd82ddadcc646c9ce581f5b2f2630c32851918
+Reviewed-Content-Hash: assets/data/menu_strings.csv 2225b9b4889f8c575778ba09935580f0aeffabef

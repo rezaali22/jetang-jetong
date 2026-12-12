@@ -3,8 +3,8 @@
 ## Desain Gameplay" layout at 1280x720 (bomb timer top middle, the play area
 ## with three cards and their lane marks, score boards P1-P4 left and P5-P8
 ## right, the controller at the bottom) and "Spesifikasi Implementasi
-## CEKIH" (2026-12-08) for the flow: 3-2-1, play, results, then back to the
-## game picker when the player taps the results.
+## CEKIH" (2026-12-08) for the flow: 3-2-1, play, "RUN OUT!", results,
+## then back to the game picker when the player taps the results.
 ##
 ## The round itself is decided by a [CekihServer]; this screen only sends
 ## the local player's presses (through a [CekihPressFilter], which drops
@@ -60,6 +60,9 @@ var _boards: Dictionary = {}
 var _controller: CekihController
 var _count: Label
 var _results: CekihResultView
+var _run_out: RunOutBanner
+## The standings at the round's end, for the results after "RUN OUT!".
+var _final: Array = []
 ## The play screen's layers (photo, stage, scanlines): hidden under the
 ## results, which cover them whole, so they are not drawn for nothing.
 var _play_layers: Array[CanvasItem] = []
@@ -115,6 +118,7 @@ func _init(p_config: CekihConfig, p_server: CekihServer) -> void:
 
 ## Starts the round at the 3-2-1.
 func begin() -> void:
+	_run_out.stop()
 	_show_results(false)
 	_paused = false
 	server.start()
@@ -127,6 +131,9 @@ func handle_back() -> bool:
 		# Back is deliberate: no lock.
 		_tap_lock_left = 0.0
 		_leave_results()
+		return true
+	if _run_out.is_counting():
+		# "RUN OUT!" is up: the results come by themselves.
 		return true
 	if _confirm:
 		_confirm.close()
@@ -142,8 +149,8 @@ func handle_back() -> bool:
 
 ## Dev/screenshots: plays the round on its own up to [param what] and holds
 ## there: "play" (mid-round), "right" (a right answer circled), "wrong"
-## (a card crossed), "result" (the results, held). The participants' presses
-## are made up from [param demo_seed].
+## (a card crossed), "runout" ("RUN OUT!" just up), "result" (the results,
+## held). The participants' presses are made up from [param demo_seed].
 func show_demo(what: String, demo_seed: int = 7) -> void:
 	_rng.seed = demo_seed
 	begin()
@@ -161,10 +168,12 @@ func show_demo(what: String, demo_seed: int = 7) -> void:
 			var last: CekihServer.Participant = server.participants[server.participants.size() - 1]
 			server.press(last.slot, _question_id, (_demo_answer() + 1) % CekihRules.LANES, 600.0)
 			_step_ms(50.0)
-		"result":
+		"runout", "result":
 			while server.phase != CekihServer.Phase.DONE:
 				_demo_presses(0.25)
 				_step(0.05)
+			var hold := 0.4 if what == "runout" else _run_out.config.hold_seconds + 0.05
+			_step_ms(hold * 1000.0)
 	_set_paused(true)
 	if what == "result":
 		_tap_lock_left = 0.0
@@ -208,6 +217,7 @@ func _step(delta: float) -> void:
 	if _duck_until_ms > 0.0 and _clock_ms >= _duck_until_ms:
 		_duck_until_ms = 0.0
 		_music.volume_db = config.music_volume_db
+	_run_out.advance(delta)
 	if _tap_lock_left > 0.0:
 		_tap_lock_left = maxf(0.0, _tap_lock_left - delta)
 		if _tap_lock_left == 0.0:
@@ -270,6 +280,10 @@ func _build() -> void:
 	var scanlines := CekihBackdrop.new(null, false, 0.18)
 	add_child(scanlines)
 	_play_layers = [photo, _stage, scanlines]
+
+	_run_out = RunOutBanner.new(config.run_out)
+	_run_out.done.connect(_open_results)
+	add_child(_run_out)
 
 	_results = CekihResultView.new(config)
 	_results.visible = false
@@ -459,14 +473,20 @@ func _on_round_ended(participants: Array) -> void:
 	for lane in CekihRules.LANES:
 		_controller.set_down(lane, false)
 	_held_by.clear()
-	_results.show_standings(participants)
+	_final = participants
+	_run_out.show_banner()
+	finished.emit(participants)
+
+
+## After "RUN OUT!": the results, with their music.
+func _open_results() -> void:
+	_results.show_standings(_final)
 	_show_results(true)
 	_tap_lock_left = config.result_tap_lock_seconds
 	_results.show_tap_prompt(_tap_lock_left <= 0.0)
 	if config.result_music:
 		_result_music.volume_db = config.result_music_volume_db
 		_result_music.play()
-	finished.emit(participants)
 
 
 ## Off the results to the game picker (once; taps count only after
@@ -611,6 +631,7 @@ func _set_paused(on: bool) -> void:
 	_paused = on
 	_music.stream_paused = on
 	_result_music.stream_paused = on
+	_run_out.set_paused(on)
 
 
 func _ask_quit() -> void:
@@ -623,6 +644,7 @@ func _ask_quit() -> void:
 		_confirm.close()
 		_confirm = null
 		_music.stop()
+		_run_out.stop()
 		left.emit())
 	_confirm.cancelled.connect(func() -> void:
 		_confirm = null

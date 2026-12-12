@@ -33,24 +33,26 @@
 ##   --menu-bot=<difficulty id>   the bot picked on "Lawan Bot" (screenshots)
 ##   --menu-view=tear             the front ticket's stub tears off (and
 ##       comes back), nothing opens (screenshots of the animation)
-##   --menu-view=round|round-bot|round-play|round-result
+##   --menu-view=round|round-bot|round-play|round-runout|round-result
 ##       the round for the --menu-pick minigame, past the title intro and
 ##       Get Ready: solo "READY?", bot "READY?", mid-race against the bot,
-##       the result against the bot
-##   --menu-view=cekih|cekih-play|cekih-right|cekih-wrong|cekih-result
+##       "RUN OUT!", the result against the bot
+##   --menu-view=cekih|cekih-play|cekih-right|cekih-wrong|cekih-runout|cekih-result
 ##       CEKIH with P1-P4 and two bots, playing itself: the 3-2-1, then held
-##       mid-round, on a right answer, on a wrong one, or on the results
+##       mid-round, on a right answer, on a wrong one, on "RUN OUT!", or on
+##       the results
 ##   --menu-view=cekih-how        CEKIH's how-to-play card, held
-##   --menu-view=meledak|meledak-play|meledak-sudden|meledak-result
+##   --menu-view=meledak|meledak-play|meledak-sudden|meledak-runout|meledak-result
 ##       MELEDAK Main Sendiri (P1 + ghosts): its 3-2-1, or playing itself
-##       and held a moment in, in sudden death, or on the score screen;
-##       with --menu-bot, Lawan Bot instead (P1 + 7 bots at that level)
+##       and held a moment in, in sudden death, on "RUN OUT!", or on the
+##       score screen;
+##       with --menu-bot, Lawan Bot instead (P1 + ghosts + one bot at that level)
 ##   --menu-view=meledak-how      MELEDAK's how-to-play card, held (Lawan
 ##       Bot's wording with --menu-bot)
 ##   --menu-view=totem|totem-play|totem-wrong|totem-finish|totem-stop|totem-result
 ##       TOTEM Main Sendiri (P1 alone; with --menu-bot, Lawan Bot: one bot
 ##       at that level): its 3-2-1, or playing itself (P1 too) and held a
-##       moment in, on a wrong press, on the first finish, on STOP, or on
+##       moment in, on a wrong press, on the first finish, on "RUN OUT!", or on
 ##       the results
 ##   --menu-seats=<2..8>          TOTEM with that many seats, bots standing
 ##       in for the other players (the multiplayer layout)
@@ -285,14 +287,14 @@ func _ready() -> void:
 			_open_picker(tr("UI_MENU_SOLO"))
 			_picker.visible = false
 			_open_round(_dev_minigame())
-		"round-bot", "round-play", "round-result":
+		"round-bot", "round-play", "round-runout", "round-result":
 			_open_bot_setup()
 			_open_picker(BotSetupView.chip_text(_bot_choice), _bot_choice)
 			_picker.visible = false
 			_open_round(_dev_minigame())
 			if view != "round-bot" and _round:
 				_round.show_demo(view.get_slice("-", 1))
-		"cekih", "cekih-play", "cekih-right", "cekih-wrong", "cekih-result":
+		"cekih", "cekih-play", "cekih-right", "cekih-wrong", "cekih-runout", "cekih-result":
 			_open_picker(tr("UI_MENU_SOLO"))
 			_picker.visible = false
 			_last_minigame = CekihView.MINIGAME_ID
@@ -305,7 +307,7 @@ func _ready() -> void:
 			_fade_music(false)
 			_open_cekih_how(CekihView.MINIGAME_ID)
 			_cekih_how.hold = true
-		"meledak", "meledak-play", "meledak-sudden", "meledak-result":
+		"meledak", "meledak-play", "meledak-sudden", "meledak-runout", "meledak-result":
 			_open_meledak_picker(dev_bot)
 			_picker.visible = false
 			_last_minigame = MeledakView.MINIGAME_ID
@@ -734,8 +736,8 @@ func _open_cekih(server: CekihServer) -> void:
 	_fade_music(false)
 
 
-## MELEDAK, straight to its 3-2-1: Lawan Bot plays seven bots at the
-## picked level, Main Sendiri plays ghosts. Its 3D arena draws under every
+## MELEDAK, straight to its 3-2-1: Main Sendiri plays the ghosts, Lawan
+## Bot the ghosts plus one bot at the picked level. Its 3D arena draws under every
 ## page, so the menu's pages are hidden while it is up; it brings its own music.
 func _open_meledak() -> void:
 	var level := bot_config.difficulty_ids.find(_picker_bot.difficulty) if _picker_bot else -1

@@ -2,9 +2,12 @@
 
 A dynamite arena with two modes, picked by how the player got there:
 
-- **Lawan Bot:** P1 against seven bots (P2–P8), all at the level picked on
-  the Lawan Bot screen (Santai, Sedang, Jago; Sedang is the prototype).
-  Whoever catches the most opponents in 2 minutes wins.
+- **Lawan Bot:** P1 and one bot (P2, `bot_count`) at the level picked on
+  the Lawan Bot screen (Santai, Sedang, Jago; Sedang is the prototype), with
+  the same four ghosts as Main Sendiri. Blown-up ghosts and caught opponents
+  both score; the higher score after 2 minutes wins. The bot starts on a
+  spawn no ghost uses (top middle, across from P1).
+- **Multiplayer (later):** players only, no ghosts.
 - **Main Sendiri:** P1 alone with four ghosts (no bots). Ghosts wander and
   chase but never drop dynamite. A ghost caught in P1's blast is +1 and comes
   back at a corner 3 s later (any free tile once the corners have closed), rising (harmless while it blinks). A ghost
@@ -58,7 +61,7 @@ Tests: `tests/unit/meledak/meledak_arena_state_test.gd`, `tests/unit/meledak/mel
   | `meledak-how` | The how-to-play card |
 
   Add `--menu-bot=santai|sedang|jago` to any of these for Lawan Bot at that
-  level (seven bots, the winner screen, Lawan Bot's wording on the card).
+  level (the ghosts plus one bot, the winner screen, Lawan Bot's wording on the card).
   | `pick --menu-pick=meledak` | The picker with the MELEDAK tile selected |
 
   Add `--menu-seed=N` for a repeatable arena.

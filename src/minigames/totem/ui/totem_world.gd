@@ -1,5 +1,5 @@
 ## TOTEM's play area at 1280 x 720: the softened backdrop photo with its
-## living layer (gulls, light on the river, foam and spray on the beach),
+## living layer (gulls and light on the water at the port),
 ## one bobbing cargo ship per seat carrying its container totem, the
 ## cowgirl sitting on top (picking her nose, sad and waving at STOP), the
 ## landing, nose-pick and flick once a seat finishes, the water, and the
@@ -51,7 +51,6 @@ var layout: TotemLayout
 
 var _photo: Texture2D
 var _photo_id := ""
-var _tint := Color(0, 0, 0, 0)
 var _vignette: GradientTexture2D
 var _water: GradientTexture2D
 ## Per slot (clock seconds): last drop, finish.
@@ -144,10 +143,9 @@ func _process(_delta: float) -> void:
 # --- Backdrop ---------------------------------------------------------------------------
 
 
-## The photo cropped to the screen, shrunk and grown back (soft), brightened
-## and saturated as the prototype's CSS filter. Null with no photo.
+## The photo cropped to the screen, shrunk and grown back (soft). Null with
+## no photo.
 func _soften(index: int) -> Texture2D:
-	_tint = Color(0, 0, 0, 0)
 	if index < 0 or index >= config.backdrops.size() or config.backdrops[index] == null:
 		return null
 	var img := config.backdrops[index].get_image()
@@ -164,11 +162,6 @@ func _soften(index: int) -> Texture2D:
 	var at := Vector2((sz.x - cut.x) * 0.5, (sz.y - cut.y) * crop_y)
 	img = img.get_region(Rect2i(Vector2i(at), Vector2i(cut)))
 	img.resize(SOFT.x, SOFT.y, Image.INTERPOLATE_LANCZOS)
-	var beach := index == 1
-	img.adjust_bcs(1.12 if beach else 1.0, 1.0, 1.2 if beach else 1.1)
-	if beach:
-		# The warm overlay: orange high, pink in the middle, violet low.
-		_tint = Color(1.0, 0.55, 0.3, 0.14)
 	return ImageTexture.create_from_image(img)
 
 
@@ -176,58 +169,26 @@ func _draw_backdrop() -> void:
 	draw_rect(Rect2(0, 0, W, H), Color("10142b"))
 	if _photo:
 		draw_texture_rect(_photo, Rect2(0, 0, W, H), false)
-		if _tint.a > 0.0:
-			CekihLook.gradient_polygon(self, PackedVector2Array([Vector2.ZERO, Vector2(W, 0), Vector2(W, H), Vector2(0, H)]),
-					Rect2(0, 0, W, H), CekihLook.gradient(PackedColorArray([_tint, Color(1, 0.47, 0.43, 0.08), Color(0.47, 0.24, 0.59, 0.12)]),
-					PackedFloat32Array([0.0, 0.5, 1.0])))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(W / LIVE.x, H / LIVE.y))
 	_draw_live(clock)
 	draw_set_transform(Vector2.ZERO)
 	draw_rect(Rect2(0, 0, W, H), Color(0, 0, 0, 0.25))
 
 
-## The living layer over the photo, in 320 x 180 space.
+## The living layer over the photo, in 320 x 180 space: on the port, gulls
+## under the cranes and light sliding over the harbour water; the sea map
+## stays still.
 func _draw_live(ts: float) -> void:
-	var beach := _photo_id == "TOTEM_BG_BEACH"
-	if beach:
-		var pulse := 0.4 + 0.1 * sin(ts * 1.4)
-		for i in 6:
-			var r := 75.0 * (1.0 - i / 6.0)
-			draw_circle(Vector2(273, -12), r, Color(1, 0.88, 0.7, pulse * 0.18), true, -1.0, true)
-		_gulls(ts, 18.0, Color(0.1, 0.06, 0.16, 0.85))
-		# Foam along the shoreline.
-		for k in 30:
-			var x := fmod(k * 29.0 + sin(ts * 0.9 + k) * 6.0, 225.0)
-			var y := 68.0 + (k % 5) * 3.5 + sin(ts * 1.8 + k * 0.7) * 1.2
-			var a := 0.5 + 0.5 * sin(ts * 2.2 + k * 1.3)
-			if a > 0.15:
-				TotemArt.fill_ellipse(self, Vector2(x, y), Vector2(2.2 + (k % 3), 0.45), Color(1, 1, 1, a * 0.55))
-		# Spray off the rocks every 2.6 s.
-		var sp := fmod(ts, 2.6) / 2.6
-		if sp < 0.5:
-			var e := sp / 0.5
-			for k in 14:
-				var ang := -PI * (0.15 + 0.7 * k / 13.0)
-				var rad := e * (12.0 + (k % 4) * 4.0)
-				var p := Vector2(122 + cos(ang) * rad * 1.4, 58 + sin(ang) * rad + e * e * 14.0)
-				draw_circle(p, 0.7 + (k % 3) * 0.25, Color(1, 1, 1, (1.0 - e) * 0.45), true, -1.0, true)
-		# Glints on the wet sand.
-		for k in 16:
-			var a := sin(ts * 3.0 + k * 2.1)
-			if a >= 0.5:
-				TotemArt.fill_ellipse(self, Vector2((k * 41) % 215, 150 + (k * 13) % 34), Vector2(1.4, 0.35), Color(1, 0.93, 0.75, (a - 0.5) * 1.4))
+	if _photo_id != "TOTEM_BG_PORT":
 		return
-	_gulls(ts, 30.0, Color(0.16, 0.17, 0.24, 0.8))
-	# Light sliding over the river, skipping the middle pier.
+	_gulls(ts, 24.0, Color(0.16, 0.17, 0.24, 0.8))
 	for k in 40:
 		var spd := 5.0 + (k % 4) * 2.5
 		var x := fmod(k * 53.0 + ts * spd, 340.0) - 10.0
-		var y := 110.0 + (k * 37) % 66
-		if x > 136.0 and x < 192.0 and y < 150.0:
-			continue
+		var y := 138.0 + (k * 37) % 40
 		var a := sin(ts * 1.6 + k * 0.9)
 		if a >= 0.0:
-			TotemArt.fill_ellipse(self, Vector2(x, y), Vector2(1.6 + (k % 3), 0.28), Color(0.92, 0.96, 1, a * 0.55))
+			TotemArt.fill_ellipse(self, Vector2(x, y), Vector2(1.6 + (k % 3), 0.28), Color(0.92, 0.96, 1, a * 0.45))
 
 
 func _gulls(ts: float, y0: float, col: Color) -> void:
