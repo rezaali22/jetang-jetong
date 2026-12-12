@@ -363,8 +363,8 @@ func _column_at(p: Vector2) -> int:
 ## does it ([constant DIM_BRIGHTNESS], [constant DIM_SATURATION]).
 ## Also the banner at the top of a round ([MinigameRoundView]).
 ## A minigame with art ([method MinigameCatalog.art_of]) shows its baked
-## card picture instead of stripes, icon and name; MELEDAK's card is drawn
-## live and animated ([MeledakCardArt]).
+## card picture instead of stripes, icon and name; MELEDAK's and TOTEM's
+## cards are drawn live ([MeledakCardArt], [TotemCardArt]).
 ##
 ## Example:
 ##   var t := MinigameSelectView.Tile.new(id, catalog.color_of(i), catalog.shape_of(i), catalog.art_of(i), catalog.art_dim_of(i))
@@ -394,7 +394,7 @@ class Tile:
 			z_index = 1 if value else 0
 			_lift(value)
 			if _live:
-				_live.selected = value
+				_live.set("selected", value)
 			queue_redraw()
 
 	## Darkened and greyed, for cards that are not picked.
@@ -405,7 +405,7 @@ class Tile:
 			dimmed = value
 			_recolor_name()
 			if _live:
-				_live.dimmed = value
+				_live.set("dimmed", value)
 			queue_redraw()
 
 	## id -> shown name ([method MinigameCatalog.name_of]); unset: the
@@ -429,8 +429,10 @@ class Tile:
 	var _art_dim: Texture2D
 	var _name: Label
 	var _lift_tween: Tween
-	## MELEDAK's animated card, made the first time this tile shows it.
-	var _live: MeledakCardArt
+	## The live card ([MeledakCardArt] or [TotemCardArt]), made the first
+	## time this tile shows that minigame; [member _live_id] says whose.
+	var _live: Control
+	var _live_id := ""
 
 	func _init(id: String, color: Color, shape: MinigameCatalog.Shape, art: Texture2D = null,
 			art_dim: Texture2D = null) -> void:
@@ -476,13 +478,20 @@ class Tile:
 		# The baked card is 2x the design size: mipmaps keep it smooth smaller.
 		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if art else CanvasItem.TEXTURE_FILTER_PARENT_NODE
 		var live := MinigameCatalog.LIVE_ART_IDS.has(id)
-		if live and _live == null:
-			_live = MeledakCardArt.new()
+		if live and _live_id != id:
+			# Cards are reused as the columns turn: swap in this one's art.
+			if _live:
+				_live.queue_free()
+			if id == "totem":
+				_live = TotemCardArt.new()
+			else:
+				_live = MeledakCardArt.new()
+			_live_id = id
 			add_child(_live)
 			move_child(_live, 0)
 			_live.size = size
-			_live.selected = selected
-			_live.dimmed = dimmed
+			_live.set("selected", selected)
+			_live.set("dimmed", dimmed)
 		if _live:
 			_live.visible = live
 		_name.visible = art == null and not live
@@ -527,7 +536,7 @@ class Tile:
 			shown = name_of.call(_id) if name_of.is_valid() else tr(MinigameCatalog.name_key(_id))
 		_name.text = shown.to_upper()
 		if _live:
-			_live.title = shown
+			_live.set("title", shown)
 		accessibility_name = shown
 		_layout()
 

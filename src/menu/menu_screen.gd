@@ -46,6 +46,12 @@
 ##       with --menu-bot, Lawan Bot instead (P1 + 7 bots at that level)
 ##   --menu-view=meledak-how      MELEDAK's how-to-play card, held (Lawan
 ##       Bot's wording with --menu-bot)
+##   --menu-view=totem|totem-play|totem-wrong|totem-finish|totem-stop|totem-result
+##       TOTEM Main Sendiri (P1 + 7 mixed bots; with --menu-bot, 7 bots at
+##       that level): its 3-2-1, or playing itself (P1 too) and held a
+##       moment in, on a wrong press, on the first finish, on STOP, or on
+##       the results
+##   --menu-view=totem-how        TOTEM's how-to-play card, held
 ##   --menu-pick=<minigame id>    marked on the picker (screenshots)
 ##   --menu-view=intro-maze|intro-bomb|ready-1|ready-2|ready-3
 ##       the title intro for the --menu-pick minigame in one look (it runs
@@ -111,6 +117,9 @@ var cekih_config: CekihConfig
 ## MELEDAK's numbers and sounds; loaded from
 ## [constant MeledakConfig.DEFAULT_PATH] when unset.
 var meledak_config: MeledakConfig
+## TOTEM's numbers, sounds and pictures; loaded from
+## [constant TotemConfig.DEFAULT_PATH] when unset.
+var totem_config: TotemConfig
 ## Injectable for tests; randomised otherwise.
 var rng: RandomNumberGenerator
 
@@ -137,6 +146,10 @@ var _cekih: CekihView
 var _meledak: MeledakView
 ## MELEDAK's how-to-play card, between its title intro and Get Ready.
 var _tutorial: MeledakTutorial
+## TOTEM (containers on cargo ships): covers the menu like CEKIH.
+var _totem: TotemView
+## TOTEM's how-to-play card, between its title intro and Get Ready.
+var _totem_how: TotemTutorial
 ## The pages under CEKIH, hidden and stopped while it covers them, with the
 ## process mode each had: { CanvasItem: ProcessMode }.
 var _under_cekih := {}
@@ -197,12 +210,16 @@ func _ready() -> void:
 	if intro_texts == null:
 		intro_texts = MinigameIntroTexts.from_config(get_tree(), load(AccountScreen.DEFAULT_CONFIG))
 		# In the background: the copy saved last time is used until it answers.
-		intro_texts.fetch_all()
+		# Deferred: its request joins the tree root, which is still busy
+		# adding children while this scene is the first one to load.
+		intro_texts.fetch_all.call_deferred()
 	catalog.name_lookup = intro_texts.name_for
 	if cekih_config == null:
 		cekih_config = load(CekihConfig.DEFAULT_PATH)
 	if meledak_config == null:
 		meledak_config = load(MeledakConfig.DEFAULT_PATH)
+	if totem_config == null:
+		totem_config = load(TotemConfig.DEFAULT_PATH)
 	_bot_choice = BotMatchSetup.from_config(bot_config)
 	if rng == null:
 		rng = RandomNumberGenerator.new()
@@ -286,6 +303,19 @@ func _ready() -> void:
 			_fade_music(false)
 			_open_tutorial(MeledakView.MINIGAME_ID)
 			_tutorial.hold = true
+		"totem", "totem-play", "totem-wrong", "totem-finish", "totem-stop", "totem-result":
+			_open_meledak_picker(dev_bot)
+			_picker.visible = false
+			_last_minigame = TotemView.MINIGAME_ID
+			_open_totem()
+			if view != "totem":
+				_totem.show_demo.call_deferred(view.get_slice("-", 1), rng.randi())
+		"totem-how":
+			_open_meledak_picker(dev_bot)
+			_picker.visible = false
+			_fade_music(false)
+			_open_totem_how(TotemView.MINIGAME_ID)
+			_totem_how.hold = true
 		"intro-maze", "intro-bomb":
 			_open_picker(tr("UI_MENU_SOLO"))
 			_picker.visible = false
@@ -576,7 +606,7 @@ func _close_picker() -> void:
 ## Ready, then the round. Until each minigame is built, the round is the
 ## tap-race stand-in (CEKIH is built: [CekihView]).
 func _on_minigame_chosen(id: String) -> void:
-	if _round or _cekih or _meledak or _title_intro or _tutorial or _get_ready or not _picker:
+	if _round or _cekih or _meledak or _totem or _title_intro or _tutorial or _totem_how or _get_ready or not _picker:
 		return
 	_last_minigame = id
 	settings.vibrate()
@@ -592,6 +622,8 @@ func _open_title_intro(id: String, look: MinigameIntroConfig.Look) -> void:
 	_title_intro.finished.connect(func() -> void:
 		if id == MeledakView.MINIGAME_ID:
 			_open_tutorial(id)
+		elif id == TotemView.MINIGAME_ID:
+			_open_totem_how(id)
 		else:
 			_open_get_ready(id, intro_config.pick_get_ready(rng)))
 	_title_intro.back.connect(_leave_pre_round)
@@ -609,6 +641,17 @@ func _open_tutorial(id: String) -> void:
 		_title_intro = null
 
 
+## TOTEM's how-to-play card, held long enough to read, then Get Ready.
+func _open_totem_how(id: String) -> void:
+	_totem_how = TotemTutorial.new(totem_config)
+	_totem_how.finished.connect(func() -> void: _open_get_ready(id, intro_config.pick_get_ready(rng)))
+	_totem_how.back.connect(_leave_pre_round)
+	_on_top(_totem_how)
+	if _title_intro:
+		_title_intro.queue_free()
+		_title_intro = null
+
+
 func _open_get_ready(id: String, stream: VideoStream) -> void:
 	_get_ready = GetReadyView.new(intro_config, stream)
 	_get_ready.finished.connect(_open_round.bind(id))
@@ -620,6 +663,9 @@ func _open_get_ready(id: String, stream: VideoStream) -> void:
 	if _tutorial:
 		_tutorial.queue_free()
 		_tutorial = null
+	if _totem_how:
+		_totem_how.queue_free()
+		_totem_how = null
 
 
 ## The round, straight to "READY?" (no intro card).
@@ -629,6 +675,9 @@ func _open_round(id: String) -> void:
 		return
 	if id == MeledakView.MINIGAME_ID:
 		_open_meledak()
+		return
+	if id == TotemView.MINIGAME_ID:
+		_open_totem()
 		return
 	_round = MinigameRoundView.new(catalog, round_config, id, _picker_chip, _nickname(), _picker_bot, bot_config)
 	_round.left.connect(_close_round)
@@ -672,7 +721,25 @@ func _open_meledak() -> void:
 	_fade_music(false)
 
 
-## CEKIH (or MELEDAK, [param cover]) covers the whole screen: the menu under
+## TOTEM, straight to its 3-2-1: Lawan Bot plays seven bots at the picked
+## level, Main Sendiri the prototype's 8-player simulation (P1 plus seven
+## bots, two Jago, three Sedang, two Santai). It brings its own music.
+func _open_totem() -> void:
+	var names := PackedStringArray()
+	for d in bot_config.difficulty_ids:
+		names.append(tr(BotConfig.difficulty_key(d)))
+	_totem = TotemView.new(totem_config, TotemServer.for_match(totem_config, bot_config, _picker_bot, rng), names)
+	_totem.left.connect(_close_round)
+	_on_top(_totem)
+	if _get_ready:
+		_get_ready.queue_free()
+		_get_ready = null
+	_freeze_under_cekih(_totem)
+	_totem.begin()
+	_fade_music(false)
+
+
+## CEKIH (or MELEDAK or TOTEM, [param cover]) covers the whole screen: the menu under
 ## it neither draws nor runs until it closes, so the round gets the frame to itself.
 func _freeze_under_cekih(cover: Control) -> void:
 	for child in get_children():
@@ -708,11 +775,12 @@ func _open_meledak_picker(bot: bool) -> void:
 
 ## Back from the title intro or Get Ready: to the picker.
 func _leave_pre_round() -> void:
-	for page: Control in [_title_intro, _tutorial, _get_ready]:
+	for page: Control in [_title_intro, _tutorial, _totem_how, _get_ready]:
 		if page:
 			_dismiss(page)
 	_title_intro = null
 	_tutorial = null
+	_totem_how = null
 	_get_ready = null
 	_fade_music(true)
 	_close_round()
@@ -743,6 +811,11 @@ func _close_round() -> void:
 		_thaw_under_cekih()
 		_dismiss(_meledak)
 		_meledak = null
+		_fade_music(true)
+	if _totem:
+		_thaw_under_cekih()
+		_dismiss(_totem)
+		_totem = null
 		_fade_music(true)
 	if _picker:
 		_picker.visible = true
@@ -1107,10 +1180,14 @@ func _go_back(from_system: bool) -> void:
 		_cekih.handle_back()
 	elif _meledak:
 		_meledak.handle_back()
+	elif _totem:
+		_totem.handle_back()
 	elif _get_ready:
 		_get_ready.handle_back()
 	elif _tutorial:
 		_tutorial.handle_back()
+	elif _totem_how:
+		_totem_how.handle_back()
 	elif _title_intro:
 		_title_intro.handle_back()
 	elif _picker:

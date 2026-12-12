@@ -1,10 +1,9 @@
 ## MELEDAK's how-to-play card, shown between the title intro and Get
 ## Ready for [member MeledakConfig.tutorial_seconds] so there is time to
 ## read it: the prototype's instruction card (the rule, the joystick "Gerak"
-## and the red button "Pasang dinamit" with their keys, and the respawn /
-## own-dynamite note) on its purple sunburst, with a bar running down the
-## time. Like Get Ready, taps do nothing; Back leaves. Main Sendiri has its
-## own rule and note (blow up ghosts, don't let one touch you).
+## and the red button "Pasang dinamit") on its purple sunburst, with a bar
+## running down the time. Like Get Ready, taps do nothing; Back leaves.
+## Main Sendiri has its own rule (blow up ghosts).
 ##
 ## Example:
 ##   var card := MeledakTutorial.new(config, true)
@@ -23,7 +22,6 @@ const BG_A := Color("2a1650")
 const BG_B := Color("341a63")
 const CARD := Rect2(250, 200, 780, 330)
 const TITLE_TOP := 74.0
-const TIP := Color("ede6fa")
 const RULE := Color("7b2cbf")
 const SLAM_SECONDS := 0.4
 const CARD_IN_DELAY := 0.35
@@ -147,7 +145,6 @@ class _Card extends Control:
 		draw_style_box(ledge, Rect2(Vector2(0, 10), size))
 		draw_style_box(sb, r)
 		var baloo := MeledakLook.baloo(800)
-		var sans := MeledakLook.open_sans(700)
 		_centered(baloo, owner_view.tr("MELEDAK_RULE_SOLO" if owner_view.solo else "MELEDAK_RULE"), 30, RULE, Rect2(0, 26, size.x, 34))
 		for i in 2:
 			var col := Rect2(40.0 + i * (size.x - 80.0 - 330.0), 92, 330, 210)
@@ -155,9 +152,7 @@ class _Card extends Control:
 			var h := 140.0
 			draw_texture_rect(tex, Rect2(col.position.x + (col.size.x - h) * 0.5, col.position.y, h, h), false)
 			_centered(baloo, owner_view.tr("MELEDAK_MOVE" if i == 0 else "MELEDAK_DROP"), 26, MeledakLook.INK, Rect2(col.position.x, col.position.y + h + 8, col.size.x, 30))
-			_centered(sans, owner_view.tr("MELEDAK_MOVE_KEYS" if i == 0 else "MELEDAK_DROP_KEYS"), 14, MeledakLook.MUTED, Rect2(col.position.x, col.position.y + h + 40, col.size.x, 18))
-		# The tip under the card, and the time left as a bar along its foot.
-		_centered(sans, owner_view.tr("MELEDAK_TIP_SOLO" if owner_view.solo else "MELEDAK_TIP"), 17, TIP, Rect2(-100, size.y + 32, size.x + 200, 22))
+		# The time left as a bar along the card's foot.
 		var k := 1.0 - clampf(owner_view._t / owner_view.config.tutorial_seconds, 0.0, 1.0)
 		var bar := Rect2(26, size.y - 16, size.x - 52, 6)
 		draw_rect(bar, Color(MeledakLook.INK, 0.12))

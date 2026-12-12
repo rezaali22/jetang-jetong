@@ -24,8 +24,9 @@ enum Shape { CIRCLE, SQUARE, TRIANGLE, PENTAGON }
 ## Ids that get the "Baru!" tag.
 @export var new_ids: PackedStringArray = PackedStringArray()
 ## Ids whose card is drawn live by its own code (MELEDAK's animated card,
-## [MeledakCardArt]) instead of a baked picture.
-const LIVE_ART_IDS: Array[String] = ["meledak"]
+## [MeledakCardArt]; TOTEM's container stack, [TotemCardArt]) instead of a
+## baked picture.
+const LIVE_ART_IDS: Array[String] = ["meledak", "totem"]
 ## Ids drawn as an art card (picture + logo) instead of icon + name.
 @export var art_ids: PackedStringArray = PackedStringArray()
 ## The baked card per [member art_ids] entry, same order; the card when not
