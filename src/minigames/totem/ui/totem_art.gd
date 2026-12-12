@@ -1,0 +1,465 @@
+## TOTEM's drawing, ported from the prototype's canvas code: the shipping
+## containers (from the baked atlas, [member TotemConfig.crates]), the little
+## cargo ship under each totem, the nose-picking cowgirl (a 2D stand-in for
+## Koboi), the X and O marks with a player's name chip, and the fonts and
+## colours the screens share.
+##
+## Every draw takes [param xf], the transform the caller draws under; the
+## helpers draw under xf * their own placement and leave xf set.
+##
+## Example:
+##   TotemArt.crate(self, cfg.crates, 1, 0, Vector2(100, 200))
+##   TotemArt.hull(self, Transform2D(), Vector2(640, 496), 188.0, TotemArt.SLOT[0])
+##   var hand := TotemArt.girl(self, Transform2D(), Vector2(640, 496), {"arm": "nose"})
+class_name TotemArt
+extends RefCounted
+
+const INK := Color("0b0620")
+const SKIN := Color("ffd9b8")
+const HAIR := Color("ff6fb1")
+const CREAM := Color("fbeec2")
+const YELLOW := Color("ffe14a")
+const GOLD := Color("ffc93c")
+const CYAN := Color("00e5ff")
+const PINK := Color("ff3cc8")
+const PURPLE := Color("7b2cbf")
+const PURPLE_DEEP := Color("3c1361")
+const ORANGE := Color("f06f0e")
+const ORANGE_DARK := Color("c2510a")
+const PANEL := Color("f7f3fd")
+const MUTED := Color("6b5a8a")
+const WRONG := Color("ff3b3b")
+## Lane colours (the dingdong buttons): red, blue, green.
+const LANE: Array[Color] = [Color("ff3b3b"), Color("2f86ff"), Color("2fd968")]
+## Seat colours P1..P8: main, light, dark.
+const SLOT: Array[Color] = [Color("e8261c"), Color("2a7de1"), Color("2fb43a"), Color("e8a012"),
+	Color("8a3ce0"), Color("ff3cc8"), Color("12b5b0"), Color("d9c21a")]
+const SLOT_LIGHT: Array[Color] = [Color("ff7a5c"), Color("7fb6ff"), Color("8ae68f"), Color("ffd36b"),
+	Color("c49bff"), Color("ff9be6"), Color("7fe9e5"), Color("fff07a")]
+const SLOT_DARK: Array[Color] = [Color("a3120c"), Color("16479a"), Color("17731f"), Color("9c6608"),
+	Color("561f99"), Color("a61583"), Color("0a6e6b"), Color("8a7a08")]
+## Bots wear grey: light, main, dark.
+const BOT: Array[Color] = [Color("a3abc8"), Color("59607a"), Color("2e3344")]
+
+## A container, in design px.
+const BOX := Vector2(148, 40)
+## The atlas: 4 wear variants across, 3 colours down; each cell is the box
+## plus 6 px all round, baked at [constant ATLAS_SCALE]x.
+const ATLAS_PAD := 6.0
+const ATLAS_SCALE := 2.0
+const VARIANTS := 4
+
+const FONT_BUNGEE := "res://assets/fonts/Bungee-Regular.ttf"
+const FONT_BALOO := "res://assets/fonts/Baloo2-Variable.ttf"
+const FONT_OPEN_SANS := "res://assets/fonts/OpenSans-Variable.ttf"
+const FONT_LILITA := "res://assets/fonts/LilitaOne-Regular.ttf"
+const FONT_SILKSCREEN := "res://assets/fonts/Silkscreen-Bold.ttf"
+
+static var _fonts := {}
+static var _unit_circle := PackedVector2Array()
+static var _hull_cache := {}
+
+
+## A font by path, loaded once.
+static func font(path: String) -> Font:
+	if not _fonts.has(path):
+		_fonts[path] = load(path)
+	return _fonts[path]
+
+
+static func bungee() -> Font:
+	return font(FONT_BUNGEE)
+
+
+static func lilita() -> Font:
+	return font(FONT_LILITA)
+
+
+static func silkscreen() -> Font:
+	return font(FONT_SILKSCREEN)
+
+
+## Baloo 2 at [param weight].
+static func baloo(weight: int = 800) -> Font:
+	return _weighted(FONT_BALOO, weight)
+
+
+## Open Sans at [param weight].
+static func open_sans(weight: int = 700) -> Font:
+	return _weighted(FONT_OPEN_SANS, weight)
+
+
+static func _weighted(path: String, weight: int) -> Font:
+	var k := "%s@%d" % [path, weight]
+	if not _fonts.has(k):
+		var f := FontVariation.new()
+		f.base_font = load(path)
+		f.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): weight}
+		_fonts[k] = f
+	return _fonts[k]
+
+
+## A seat's colours: light, main, dark (grey for bots).
+static func seat_colors(slot: int, is_bot: bool) -> Array[Color]:
+	if is_bot:
+		return BOT
+	var i := clampi(slot - 1, 0, SLOT.size() - 1)
+	return [SLOT_LIGHT[i], SLOT[i], SLOT_DARK[i]]
+
+
+# --- Shapes ---------------------------------------------------------------------
+
+
+## An ellipse round [param c] with radii [param r], as a polygon.
+static func ellipse(c: Vector2, r: Vector2) -> PackedVector2Array:
+	if _unit_circle.is_empty():
+		for i in 28:
+			var a := TAU * i / 28.0
+			_unit_circle.append(Vector2(cos(a), sin(a)))
+	var out := PackedVector2Array()
+	out.resize(_unit_circle.size())
+	for i in _unit_circle.size():
+		out[i] = c + _unit_circle[i] * r
+	return out
+
+
+static func fill_ellipse(ci: CanvasItem, c: Vector2, r: Vector2, col: Color) -> void:
+	ci.draw_colored_polygon(ellipse(c, r), col)
+
+
+static func stroke_ellipse(ci: CanvasItem, c: Vector2, r: Vector2, col: Color, w: float) -> void:
+	var pts := ellipse(c, r)
+	pts.append(pts[0])
+	ci.draw_polyline(pts, col, w, true)
+
+
+## A filled ellipse with an ink edge.
+static func blob(ci: CanvasItem, c: Vector2, r: Vector2, fill: Color, edge_w: float = 2.0) -> void:
+	fill_ellipse(ci, c, r, fill)
+	stroke_ellipse(ci, c, r, INK, edge_w)
+
+
+## The points of a quadratic curve from [param a] to [param b] bent toward [param m].
+static func quad(a: Vector2, m: Vector2, b: Vector2, steps: int = 8) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in steps + 1:
+		var t := float(i) / steps
+		out.append(a.lerp(m, t).lerp(m.lerp(b, t), t))
+	return out
+
+
+## A rounded box ([param radius]) filled [param fill], optionally edged.
+static func round_box(ci: CanvasItem, r: Rect2, radius: float, fill: Color, edge: Color = Color(0, 0, 0, 0),
+		edge_w: int = 0) -> void:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = fill
+	sb.set_corner_radius_all(int(radius))
+	sb.anti_aliasing = true
+	if edge_w > 0:
+		sb.set_border_width_all(edge_w)
+		sb.border_color = edge
+	ci.draw_style_box(sb, r)
+
+
+## Text with an ink outline [param stroke] px wide, its baseline at [param base].
+static func outlined(ci: CanvasItem, f: Font, base: Vector2, text: String, fs: int, col: Color, stroke: int,
+		edge: Color = INK, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT, width: float = -1.0) -> void:
+	if stroke > 0:
+		ci.draw_string_outline(f, base, text, align, width, fs, stroke, edge)
+	ci.draw_string(f, base, text, align, width, fs, col)
+
+
+# --- Containers -------------------------------------------------------------------
+
+
+## Container [param color] (0 red KMTK, 1 blue MERSEK, 2 green EVERGRIN) in
+## wear [param variant], its top-left at [param top_left].
+static func crate(ci: CanvasItem, atlas: Texture2D, color: int, variant: int, top_left: Vector2,
+		modulate: Color = Color.WHITE) -> void:
+	if atlas == null:
+		ci.draw_rect(Rect2(top_left, BOX), LANE[clampi(color, 0, 2)])
+		return
+	var cell := (BOX + Vector2.ONE * ATLAS_PAD * 2.0)
+	var src := Rect2(Vector2(posmod(variant, VARIANTS) * cell.x, clampi(color, 0, 2) * cell.y) * ATLAS_SCALE, cell * ATLAS_SCALE)
+	ci.draw_texture_rect_region(atlas, Rect2(top_left - Vector2.ONE * ATLAS_PAD, cell), src, modulate)
+
+
+# --- The cargo ship -----------------------------------------------------------------
+
+
+## The little cargo ship under a totem: deck at [param deck] (its middle),
+## [param w] wide, a stripe in the seat colour [param col]. With room
+## (w - box >= 30) a bridge and funnel sit at the stern.
+static func hull(ci: CanvasItem, xf: Transform2D, deck: Vector2, w: float, col: Color) -> void:
+	ci.draw_set_transform_matrix(xf * Transform2D(0.0, deck))
+	var parts := _hull_parts(w)
+	var h := 26.0
+	var l := -w * 0.5
+	var r := w * 0.5
+	if w - BOX.x >= 30.0:
+		var bx := l + 3.0
+		var bw := 15.0
+		ci.draw_rect(Rect2(bx + 12.5, -40, 1.2, 18), Color("4a505c"))
+		ci.draw_rect(Rect2(bx + 10, -37, 6, 0.9), Color("4a505c"))
+		ci.draw_rect(Rect2(bx + 4, -31, 8, 9), Color("2d323c"))
+		ci.draw_rect(Rect2(bx + 4, -28.5, 8, 3), col)
+		ci.draw_rect(Rect2(bx + 4, -28.5, 2, 3), Color(1, 1, 1, 0.3))
+		ci.draw_rect(Rect2(bx + 4, -31.5, 8, 1.2), Color("0c0d10"))
+		ci.draw_rect(Rect2(bx, -22, bw, 22), Color("e4e6ea"))
+		ci.draw_rect(Rect2(bx + bw * 0.6, -22, bw * 0.4, 22), Color("c4c7cf"))
+		ci.draw_rect(Rect2(bx + 1.2, -19, bw - 2.4, 3.8), Color("2a3a4e"))
+		ci.draw_rect(Rect2(bx + 2, -18.6, 4, 0.8), Color(1, 1, 1, 0.55))
+		for k in 3:
+			fill_ellipse(ci, Vector2(bx + 4 + k * 3.6, -10), Vector2(0.9, 0.9), Color("39414d"))
+			fill_ellipse(ci, Vector2(bx + 4 + k * 3.6, -6), Vector2(0.9, 0.9), Color("39414d"))
+		ci.draw_rect(Rect2(bx, -22, bw, 22), Color(0.04, 0.05, 0.07, 0.7), false, 0.8)
+	var body: PackedVector2Array = parts[0]
+	CekihLook.gradient_polygon(ci, body, Rect2(l - 10, -7, w + 26, h + 8),
+			CekihLook.gradient(PackedColorArray([Color("4a5466"), Color("283040"), Color("121620")]), PackedFloat32Array([0.0, 0.3, 1.0])))
+	for piece: PackedVector2Array in parts[1]:
+		ci.draw_colored_polygon(piece, Color("8a2c22"))
+	for piece: PackedVector2Array in parts[2]:
+		ci.draw_colored_polygon(piece, Color(1, 1, 1, 0.75))
+	for piece: PackedVector2Array in parts[3]:
+		ci.draw_colored_polygon(piece, col)
+	var i := l + 16.0
+	while i < r - 8.0:
+		ci.draw_rect(Rect2(i, 0, 1, h - 11), Color(0, 0, 0, 0.28))
+		i += 19.0
+	fill_ellipse(ci, Vector2(r - 9, 3), Vector2(2.6, 1.8), Color("0d0f14"))
+	ci.draw_string(open_sans(700), Vector2(l + 14, 12.6), "JJ LINES", HORIZONTAL_ALIGNMENT_LEFT, -1, 6, Color(0.92, 0.93, 0.96, 0.75))
+	var edge := body.duplicate()
+	edge.append(body[0])
+	ci.draw_polyline(edge, Color(0.02, 0.03, 0.05, 0.9), 1.3, true)
+	# The deck rail.
+	var rail := Color(0.88, 0.9, 0.94, 0.75)
+	ci.draw_line(Vector2(l + 1, -5), Vector2(r + 7, -10), rail, 0.8, true)
+	var px := l + 2.0
+	while px < r + 6.0:
+		var yy := -1.0 - (px - l) / (w + 9.0) * 5.0
+		ci.draw_line(Vector2(px, yy), Vector2(px, yy - 4.5), rail, 0.8, true)
+		px += 8.0
+	ci.draw_set_transform_matrix(xf)
+
+
+## The hull outline and its bands, cut to the hull, per width (cached):
+## [outline, red bottom pieces, waterline pieces, seat stripe pieces].
+static func _hull_parts(w: float) -> Array:
+	var key := int(w * 10.0)
+	if _hull_cache.has(key):
+		return _hull_cache[key]
+	var h := 26.0
+	var l := -w * 0.5
+	var r := w * 0.5
+	var body := PackedVector2Array([Vector2(l, -1), Vector2(r + 9, -6)])
+	body.append_array(quad(Vector2(r + 9, -6), Vector2(r + 3, h * 0.55), Vector2(r - 6, h)).slice(1))
+	body.append(Vector2(l + 5, h))
+	body.append_array(quad(Vector2(l + 5, h), Vector2(l - 1, h * 0.5), Vector2(l, -1)).slice(1, 8))
+	var band := func(y0: float, y1: float) -> Array:
+		var rect := PackedVector2Array([Vector2(l - 12, y0), Vector2(r + 14, y0), Vector2(r + 14, y1), Vector2(l - 12, y1)])
+		return Geometry2D.intersect_polygons(body, rect)
+	var parts := [body, band.call(h - 10.0, h + 1.0), band.call(h - 11.0, h - 9.9), band.call(3.6, 5.6)]
+	_hull_cache[key] = parts
+	return parts
+
+
+# --- The cowgirl --------------------------------------------------------------------
+
+
+## The cowgirl (the 2D stand-in for Koboi), her feet (or seat) at [param at].
+## [param o]: t (seconds), sit, col (bandana and hat band), arm ("rest",
+## "nose", "inspect", "flick", "wave", "dance"), mood ("happy", "squint",
+## "sad"), s (scale), dance, sq (landing squash), look (eyes sideways).
+## Returns where her picking hand is, in xf's space (for the flicked booger).
+static func girl(ci: CanvasItem, xf: Transform2D, at: Vector2, o: Dictionary) -> Vector2:
+	var ts: float = o.get("t", 0.0)
+	var sit: bool = o.get("sit", false)
+	var col: Color = o.get("col", Color("e8261c"))
+	var arm: String = o.get("arm", "rest")
+	var mood: String = o.get("mood", "happy")
+	var s: float = o.get("s", 1.0)
+	var dance: bool = o.get("dance", false)
+	var sq: float = o.get("sq", 0.0)
+	var lk: float = o.get("look", 0.0)
+	var t := Transform2D(0.0, Vector2(s, s), 0.0, at)
+	if dance:
+		t = t * Transform2D(0.0, Vector2(0, -absf(sin(ts * 9.0)) * 4.0))
+	if sq != 0.0:
+		t = t * Transform2D(0.0, Vector2(1.0 + sq, 1.0 - sq), 0.0, Vector2.ZERO)
+	ci.draw_set_transform_matrix(xf * t)
+	var hy := 0.0 if sit else -14.0
+	var hp := sin(ts * 9.0) * 5.0 if dance else 0.0
+	var bx := hp * 0.3
+	var hx := bx
+	var hc := hy - 32.0
+	var shirt := Color("fff4e2")
+	if not sit:
+		fill_ellipse(ci, Vector2.ZERO, Vector2(13, 3.5), Color(0, 0, 0, 0.3))
+	# Back hair and pigtails.
+	blob(ci, Vector2(hx, hc), Vector2(14, 14), HAIR)
+	blob(ci, Vector2(hx - 14, hc + 5), Vector2(5.5, 6.5), HAIR)
+	blob(ci, Vector2(hx + 14, hc + 5), Vector2(5.5, 6.5), HAIR)
+	fill_ellipse(ci, Vector2(hx - 5, hc - 6), Vector2(5, 4), Color(1, 0.8, 0.9, 0.5))
+	# Legs and boots.
+	var sw := sin(ts * 5.0) * 3.0 if sit else 0.0
+	var legs: Array = [[Vector2(-4, hy + 1), Vector2(-5 + sw, hy + 13)], [Vector2(4, hy + 1), Vector2(5 - sw, hy + 13)]] if sit \
+			else [[Vector2(-4 + hp, hy), Vector2(-6, 0)], [Vector2(4 + hp, hy), Vector2(6, 0)]]
+	for leg: Array in legs:
+		var a: Vector2 = leg[0]
+		var b: Vector2 = leg[1]
+		_limb(ci, a, (a + b) * 0.5, b, SKIN)
+		blob(ci, Vector2(b.x + (-1.0 if b.x < 0 else 1.0), b.y - 1), Vector2(3.8, 3), Color("8a4b23"), 1.6)
+	# Skirt.
+	var skirt := PackedVector2Array([Vector2(-10 + hp, hy + 3), Vector2(10 + hp, hy + 3), Vector2(7 + bx, hy - 6), Vector2(-7 + bx, hy - 6)])
+	ci.draw_colored_polygon(skirt, Color("3d6fd6"))
+	_closed(ci, skirt, INK, 2.0)
+	# Torso: shirt, vest, bandana.
+	round_box(ci, Rect2(bx - 8, hy - 21, 16, 17), 5, shirt, INK, 2)
+	round_box(ci, Rect2(bx - 8, hy - 20, 5, 15), 2, Color("b0622e"))
+	round_box(ci, Rect2(bx + 3, hy - 20, 5, 15), 2, Color("b0622e"))
+	var scarf := PackedVector2Array([Vector2(bx - 6, hy - 21), Vector2(bx + 6, hy - 21), Vector2(bx, hy - 13)])
+	ci.draw_colored_polygon(scarf, col)
+	_closed(ci, scarf, INK, 1.5)
+	# The other arm.
+	var s_r := Vector2(bx + 8, hy - 18)
+	var o_r := Vector2(bx + 12, hy + 1) if sit else Vector2(bx + 11, hy - 3)
+	if dance:
+		o_r = Vector2(bx + 14, hy - 8)
+	_limb(ci, s_r, Vector2(s_r.x + 5, (s_r.y + o_r.y) * 0.5), o_r, shirt)
+	blob(ci, o_r, Vector2(2.8, 2.8), SKIN, 1.5)
+	# Head and fringe.
+	blob(ci, Vector2(hx, hc), Vector2(11.5, 11.5), SKIN)
+	fill_ellipse(ci, Vector2(hx - 3.5, hc - 2), Vector2(5, 4), Color(1, 0.95, 0.9, 0.5))
+	var fringe := PackedVector2Array()
+	for i in 13:
+		var a := PI * (1.02 + 0.96 * i / 12.0)
+		fringe.append(Vector2(hx, hc) + Vector2(cos(a), sin(a)) * 11.5)
+	fringe.append_array(quad(fringe[fringe.size() - 1], Vector2(hx + 5, hc - 3), Vector2(hx + 1, hc - 5), 5).slice(1))
+	# Its last point would land on the first: leave it off, the fill closes the shape.
+	fringe.append_array(quad(Vector2(hx + 1, hc - 5), Vector2(hx - 4, hc - 2), Vector2(hx - 11.5, hc - 1), 5).slice(1, 5))
+	ci.draw_colored_polygon(fringe, HAIR)
+	# Hat.
+	blob(ci, Vector2(hx, hc - 10), Vector2(17, 4.2), Color("9a5a2b"))
+	var crown := PackedVector2Array([Vector2(hx - 9, hc - 10), Vector2(hx - 8, hc - 21)])
+	crown.append_array(quad(Vector2(hx - 8, hc - 21), Vector2(hx - 4, hc - 23), Vector2(hx, hc - 19), 4).slice(1))
+	crown.append_array(quad(Vector2(hx, hc - 19), Vector2(hx + 4, hc - 23), Vector2(hx + 8, hc - 21), 4).slice(1))
+	crown.append(Vector2(hx + 9, hc - 10))
+	ci.draw_colored_polygon(crown, Color("b56a33"))
+	_closed(ci, crown, INK, 2.0)
+	ci.draw_rect(Rect2(hx - 8.6, hc - 14, 17.2, 3.2), col)
+	# Face.
+	if mood == "squint":
+		ci.draw_line(Vector2(hx - 6 + lk, hc + 1), Vector2(hx - 3 + lk, hc + 1), INK, 1.8, true)
+		ci.draw_line(Vector2(hx + 3 + lk, hc + 1), Vector2(hx + 6 + lk, hc + 1), INK, 1.8, true)
+	else:
+		fill_ellipse(ci, Vector2(hx - 4.5 + lk, hc + 1), Vector2(1.6, 2.3), INK)
+		fill_ellipse(ci, Vector2(hx + 4.5 + lk, hc + 1), Vector2(1.6, 2.3), INK)
+	if mood == "sad":
+		ci.draw_line(Vector2(hx - 7, hc - 3), Vector2(hx - 3, hc - 4.5), INK, 1.5, true)
+		ci.draw_line(Vector2(hx + 7, hc - 3), Vector2(hx + 3, hc - 4.5), INK, 1.5, true)
+	fill_ellipse(ci, Vector2(hx - 8, hc + 5), Vector2(2.4, 1.6), Color(1, 0.47, 0.59, 0.5))
+	fill_ellipse(ci, Vector2(hx + 8, hc + 5), Vector2(2.4, 1.6), Color(1, 0.47, 0.59, 0.5))
+	if mood == "sad":
+		ci.draw_arc(Vector2(hx, hc + 9.5), 3.0, PI * 1.15, PI * 1.85, 8, INK, 1.6, true)
+	elif mood == "squint":
+		ci.draw_arc(Vector2(hx + 1, hc + 6.5), 1.8, 0.0, TAU, 10, INK, 1.6, true)
+	else:
+		ci.draw_arc(Vector2(hx, hc + 5), 3.2, PI * 0.15, PI * 0.85, 8, INK, 1.6, true)
+	fill_ellipse(ci, Vector2(hx, hc + 3.2), Vector2(1.2, 0.9), Color("e9a98a"))
+	# The picking arm, in front.
+	var s_l := Vector2(bx - 8, hy - 18)
+	var hd: Vector2
+	var fg := Vector2.INF
+	var booger := false
+	match arm:
+		"nose":
+			var wig := sin(ts * 16.0) * 0.8
+			hd = Vector2(hx - 2.2, hc + 6.4 + wig)
+			fg = Vector2(hx - 0.6, hc + 3.4 + wig)
+		"inspect":
+			hd = Vector2(hx - 11, hc + 1)
+			fg = Vector2(hx - 11, hc - 3.6)
+			booger = true
+		"flick":
+			hd = Vector2(hx - 21, hc + 3)
+			fg = Vector2(hx - 25, hc + 1)
+		"wave":
+			hd = Vector2(bx - 17 + sin(ts * 13.0) * 4.0, hy - 36)
+		"dance":
+			hd = Vector2(bx - 14, hy - 31 + sin(ts * 9.0) * 4.0)
+		_:
+			hd = Vector2(bx - 12, hy + 1) if sit else Vector2(bx - 11, hy - 3)
+	_limb(ci, s_l, Vector2(s_l.x - 6, (s_l.y + hd.y) * 0.5 + 3), hd, shirt)
+	if fg != Vector2.INF:
+		ci.draw_line(hd, fg, INK, 3.2, true)
+		ci.draw_line(hd, fg, SKIN, 1.6, true)
+	blob(ci, hd, Vector2(2.9, 2.9), SKIN, 1.5)
+	if booger:
+		blob(ci, fg - Vector2(0, 1.6), Vector2(1.9, 1.6), Color("9bd35a"), 1.0)
+	ci.draw_set_transform_matrix(xf)
+	return t * hd
+
+
+static func _limb(ci: CanvasItem, a: Vector2, m: Vector2, b: Vector2, sleeve: Color) -> void:
+	var pts := quad(a, m, b, 6)
+	ci.draw_polyline(pts, INK, 6.6, true)
+	ci.draw_polyline(pts, sleeve, 3.6, true)
+
+
+static func _closed(ci: CanvasItem, pts: PackedVector2Array, col: Color, w: float) -> void:
+	var p := pts.duplicate()
+	p.append(pts[0])
+	ci.draw_polyline(p, col, w, true)
+
+
+## A five-point yellow star (the dizzy stars on a wrong press).
+static func star(ci: CanvasItem, c: Vector2, r: float) -> void:
+	var pts := PackedVector2Array()
+	for i in 10:
+		var a := -PI * 0.5 + i * PI / 5.0
+		var rr := r * 0.45 if i % 2 else r
+		pts.append(c + Vector2(cos(a), sin(a)) * rr)
+	ci.draw_colored_polygon(pts, YELLOW)
+	_closed(ci, pts, INK, 1.8)
+
+
+# --- Marks ---------------------------------------------------------------------------
+
+
+## A player's name chip in their seat colour [param col], tipped -4 degrees
+## (CEKIH's), centred on [param at] (in xf's space).
+static func tag(ci: CanvasItem, xf: Transform2D, at: Vector2, name: String, col: Color) -> void:
+	ci.draw_set_transform_matrix(xf * Transform2D(-0.07, at))
+	var f := bungee()
+	var tw := f.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 20.0
+	round_box(ci, Rect2(-tw * 0.5, -13, tw, 29), 8, INK)
+	round_box(ci, Rect2(-tw * 0.5, -16, tw, 29), 8, INK)
+	round_box(ci, Rect2(-tw * 0.5 + 3, -13, tw - 6, 23), 6, col)
+	outlined(ci, f, Vector2(-tw * 0.5, 4.5), name, 16, Color.WHITE, 4, INK, HORIZONTAL_ALIGNMENT_CENTER, tw)
+	ci.draw_set_transform_matrix(xf)
+
+
+## The red X of a wrong press over the bottom container, with the name chip,
+## drawn [param scale] times its size (it pops in).
+static func cross_mark(ci: CanvasItem, xf: Transform2D, at: Vector2, scale: float, name: String, col: Color) -> void:
+	var base := xf * Transform2D(0.0, Vector2(scale, scale), 0.0, at)
+	for a: float in [0.42, -0.42]:
+		ci.draw_set_transform_matrix(base * Transform2D(a, Vector2.ZERO))
+		round_box(ci, Rect2(-52, -10, 104, 20), 10, INK)
+		round_box(ci, Rect2(-48.5, -6.5, 97, 13), 6.5, WRONG)
+	tag(ci, base, Vector2.ZERO, name, col)
+	ci.draw_set_transform_matrix(xf)
+
+
+## CEKIH's right mark: a white ring inked both sides in a yellow glow,
+## radius [param r], with the name chip under it.
+static func ring_mark(ci: CanvasItem, xf: Transform2D, at: Vector2, scale: float, r: float, name: String, col: Color) -> void:
+	var base := xf * Transform2D(0.0, Vector2(scale, scale), 0.0, at)
+	ci.draw_set_transform_matrix(base)
+	for k in 6:
+		ci.draw_arc(Vector2.ZERO, r + 8.5 + 2.0 * k, 0.0, TAU, 48, Color(1, 0.84, 0, 0.48 * (1.0 - k / 6.0)), 2.5, true)
+	ci.draw_arc(Vector2.ZERO, r + 6.5, 0.0, TAU, 48, INK, 4.0, true)
+	ci.draw_arc(Vector2.ZERO, r, 0.0, TAU, 48, Color.WHITE, 9.0, true)
+	ci.draw_arc(Vector2.ZERO, r - 6.5, 0.0, TAU, 48, INK, 4.0, true)
+	tag(ci, base, Vector2(0, r + 22.0), name, col)
+	ci.draw_set_transform_matrix(xf)
