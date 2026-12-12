@@ -70,11 +70,11 @@ func _config() -> TotemConfig:
 	c.stun_seconds = STUN_MS / 1000.0
 	c.chord_window_ms = CHORD_MS
 	c.finish_gag_seconds = GAG_MS / 1000.0
-	c.bot_count = 7
+	c.bot_count = 1
 	c.bot_rate = PackedFloat32Array([2.2, 3.2, 4.5])
 	c.bot_miss = PackedFloat32Array([0.15, 0.08, 0.03])
 	c.bot_jitter = 0.3
-	c.simulation_levels = PackedInt32Array([JAGO, JAGO, SEDANG, SEDANG, SEDANG, SANTAI, SANTAI])
+	c.simulation_levels = PackedInt32Array()
 	return c
 
 
@@ -386,7 +386,7 @@ func test_standings_share_first_place_on_an_exact_tie() -> void:
 
 # --- Fields ---------------------------------------------------------------------
 
-func test_main_sendiri_plays_the_eight_player_simulation() -> void:
+func test_main_sendiri_is_the_player_alone() -> void:
 	# Arrange
 	var cfg := _config()
 
@@ -394,16 +394,26 @@ func test_main_sendiri_plays_the_eight_player_simulation() -> void:
 	var s := TotemServer.for_match(cfg, BotConfig.new(), null, _rng())
 
 	# Assert
-	assert_int(s.seats.size()).is_equal(8)
+	assert_int(s.seats.size()).is_equal(1)
 	assert_bool(s.seats[0].is_bot()).is_false()
-	var levels: Array[int] = []
-	for i in range(1, s.seats.size()):
-		assert_bool(s.seats[i].is_bot()).is_true()
-		levels.append(s.seats[i].bot_level)
-	assert_array(levels).contains_exactly([JAGO, JAGO, SEDANG, SEDANG, SEDANG, SANTAI, SANTAI])
+	assert_str(s.seats[0].label).is_equal("P1")
 
 
-func test_lawan_bot_plays_seven_bots_at_the_picked_level() -> void:
+func test_main_sendiri_adds_the_simulation_bots_when_set() -> void:
+	# Arrange
+	var cfg := _config()
+	cfg.simulation_levels = PackedInt32Array([JAGO, SANTAI])
+
+	# Act
+	var s := TotemServer.for_match(cfg, BotConfig.new(), null, _rng())
+
+	# Assert
+	assert_int(s.seats.size()).is_equal(3)
+	assert_int(s.seats[1].bot_level).is_equal(JAGO)
+	assert_int(s.seats[2].bot_level).is_equal(SANTAI)
+
+
+func test_lawan_bot_plays_one_bot_at_the_picked_level() -> void:
 	# Arrange
 	var bots := BotConfig.new()
 	var setup := BotMatchSetup.new()
@@ -413,10 +423,10 @@ func test_lawan_bot_plays_seven_bots_at_the_picked_level() -> void:
 	var s := TotemServer.for_match(_config(), bots, setup, _rng())
 
 	# Assert
-	assert_int(s.seats.size()).is_equal(8)
+	assert_int(s.seats.size()).is_equal(2)
 	assert_str(s.seats[0].label).is_equal("P1")
-	for i in range(1, s.seats.size()):
-		assert_int(s.seats[i].bot_level).is_equal(JAGO)
+	assert_bool(s.seats[1].is_bot()).is_true()
+	assert_int(s.seats[1].bot_level).is_equal(JAGO)
 	assert_str(s.seats[1].label).is_equal("BOT P2")
 
 

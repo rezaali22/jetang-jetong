@@ -23,6 +23,8 @@ const DEFAULT_PATH := "res://assets/data/cekih_config.tres"
 @export_range(0.3, 2.0) var count_step_seconds: float = 1.0
 ## MAX_PLAYERS: people plus bots.
 @export_range(1, 8) var max_players: int = 8
+## The how-to-play card ([CekihTutorial]) stays this long before Get Ready.
+@export_range(1.0, 15.0) var tutorial_seconds: float = 5.0
 
 @export_group("Score")
 ## POINTS_CORRECT: the first player to press the biggest card.

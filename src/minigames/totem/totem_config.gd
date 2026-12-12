@@ -62,9 +62,25 @@ const DEFAULT_PATH := "res://assets/data/totem_config.tres"
 ## (tools/asset-pipeline/totem/bake_totem_crates.sh).
 @export var crates: Texture2D
 
+@export_group("Layout")
+## Main Sendiri: the one totem's size (1 = the prototype's 148 x 40 container).
+@export_range(0.5, 3.0) var solo_scale: float = 1.8
+## Two seats (Lawan Bot, or two players): both totems' size.
+@export_range(0.5, 3.0) var duel_scale: float = 1.5
+## Three or more seats: the local player's totem, in the middle.
+@export_range(0.5, 3.0) var hero_scale: float = 1.5
+## Three or more seats: the others' totems at most this big (they shrink to
+## fit beside the local one).
+@export_range(0.3, 2.0) var side_max_scale: float = 1.0
+## Room between the local player's lane and its neighbours (stage px).
+@export_range(0.0, 60.0) var lane_gap: float = 12.0
+## Three or more seats: the others' lanes are darkened this much, so the
+## local totem stands out.
+@export_range(0.0, 0.8) var side_dim: float = 0.22
+
 @export_group("Bots")
 ## Bots in a Lawan Bot round, all at the difficulty picked there.
-@export_range(0, 7) var bot_count: int = 7
+@export_range(0, 7) var bot_count: int = 1
 ## Presses a second per difficulty (Mudah 2.2, Sedang 3.2, Jago 4.5), in
 ## [member BotConfig.difficulty_ids] order.
 @export var bot_rate: PackedFloat32Array = PackedFloat32Array([2.2, 3.2, 4.5])
@@ -72,9 +88,9 @@ const DEFAULT_PATH := "res://assets/data/totem_config.tres"
 @export var bot_miss: PackedFloat32Array = PackedFloat32Array([0.15, 0.08, 0.03])
 ## Each gap between presses lands within this share of the average (0.3 = ±30%).
 @export_range(0.0, 0.9) var bot_jitter: float = 0.3
-## Main Sendiri plays the prototype's 8-player simulation: the player plus
-## these bots (difficulty indices: two Jago, three Sedang, two Santai).
-@export var simulation_levels: PackedInt32Array = PackedInt32Array([2, 2, 1, 1, 1, 0, 0])
+## Bots added to Main Sendiri (difficulty indices). Empty: the player alone
+## against the clock. The prototype's 8-player simulation was [2, 2, 1, 1, 1, 0, 0].
+@export var simulation_levels: PackedInt32Array = PackedInt32Array()
 
 @export_group("Sound")
 ## Plays from the 3-2-1 to the end of play, looped.

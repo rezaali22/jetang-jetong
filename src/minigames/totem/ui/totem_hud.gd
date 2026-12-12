@@ -4,11 +4,13 @@
 ## pink ring running down, red and pulsing in the rush), the "GET READY!"
 ## band with the 3-2-1, and the "MULAI!" / "STOP!" banners.
 ##
+## Each board sits over its seat's ship, as [TotemLayout] places them.
+##
 ## Display only: [TotemView] sets [member clock] each frame and calls
 ## [method count], [method banner] and [method set_time].
 ##
 ## Example:
-##   var hud := TotemHud.new(cfg, server, ["Santai", "Sedang", "Jago"])
+##   var hud := TotemHud.new(cfg, server, ["Santai", "Sedang", "Jago"], 1)
 ##   stage.add_child(hud)
 ##   hud.count(3)
 ##   hud.banner(tr("TOTEM_GO"), false)
@@ -37,8 +39,7 @@ var level_names: PackedStringArray
 ## The backdrop's name, handed on to the results screen.
 var backdrop_name := ""
 
-var _lane_w := 160.0
-var _x0 := 0.0
+var _layout: TotemLayout
 var _time_left := 30.0
 var _hot := false
 var _count := 0
@@ -51,16 +52,15 @@ var _banner_out_at := INF
 var _bad_at := {}
 
 
-func _init(p_config: TotemConfig, p_server: TotemServer, p_level_names: PackedStringArray) -> void:
+## [param local_slot]: the local player's slot (its board sits in the middle).
+func _init(p_config: TotemConfig, p_server: TotemServer, p_level_names: PackedStringArray, local_slot: int = 1) -> void:
 	config = p_config
 	server = p_server
 	level_names = p_level_names
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	size = Vector2(1280, 720)
 	_time_left = config.round_seconds
-	var n := maxi(1, server.seats.size())
-	_lane_w = minf(200.0, 1280.0 / n)
-	_x0 = (1280.0 - _lane_w * n) * 0.5
+	_layout = TotemLayout.arrange(server.seats.size(), local_slot - 1, config)
 
 
 ## The timer shows [param seconds] left; [param hot] turns it red.
@@ -111,8 +111,8 @@ func _draw() -> void:
 
 
 func _draw_board(s: TotemServer.Seat) -> void:
-	var pw := minf(_lane_w - 12.0, BOARD_MAX_W)
-	var cx := _x0 + _lane_w * (s.slot - 0.5)
+	var pw := minf(_layout.widths[s.slot - 1] - 8.0, BOARD_MAX_W)
+	var cx := _layout.xs[s.slot - 1]
 	var bad := server.phase == TotemServer.Phase.PLAY and server.now_ms < s.stun_until
 	var dx := 0.0
 	var since: float = clock - _bad_at.get(s.slot, -10.0)
@@ -132,10 +132,12 @@ func _draw_board(s: TotemServer.Seat) -> void:
 	CekihLook.gradient_polygon(self, tag_pts, tag, CekihLook.gradient(PackedColorArray([cols[0], cols[1], cols[2]]), PackedFloat32Array([0.0, 0.55, 1.0])))
 	var big := "BOT" if s.is_bot() else "P%d" % s.slot
 	var sub := ("P%d · %s" % [s.slot, _level(s.bot_level)]) if s.is_bot() else tr("TOTEM_YOU")
-	TotemArt.outlined(self, TotemArt.bungee(), Vector2(tag.position.x, tag.position.y + 24), big, 18, TotemArt.CREAM, 5,
+	var big_fs := _fit(TotemArt.bungee(), big, 18, 12, tag.size.x - 6.0)
+	TotemArt.outlined(self, TotemArt.bungee(), Vector2(tag.position.x, tag.position.y + 24), big, big_fs, TotemArt.CREAM, 5,
 			TotemArt.INK, HORIZONTAL_ALIGNMENT_CENTER, tag.size.x)
-	draw_string(TotemArt.open_sans(800), Vector2(tag.position.x, tag.position.y + 37), sub, HORIZONTAL_ALIGNMENT_CENTER,
-			tag.size.x, 9, Color(1, 1, 1, 0.9))
+	var sans := TotemArt.open_sans(800)
+	draw_string(sans, Vector2(tag.position.x, tag.position.y + 37), sub, HORIZONTAL_ALIGNMENT_CENTER,
+			tag.size.x, _fit(sans, sub, 9, 7, tag.size.x - 4.0), Color(1, 1, 1, 0.9))
 	var num := Rect2(tag.end.x + 3, inner.position.y, inner.end.x - tag.end.x - 3, inner.size.y)
 	var num_pts := PackedVector2Array([num.position, Vector2(num.end.x, num.position.y), Vector2(num.end.x, num.end.y - cut + 3),
 			Vector2(num.end.x - cut + 3, num.end.y), Vector2(num.position.x, num.end.y)])
@@ -146,14 +148,21 @@ func _draw_board(s: TotemServer.Seat) -> void:
 	draw_colored_polygon(PackedVector2Array([num.position, num.position + Vector2(10, 0), num.position + Vector2(0, 10)]), TotemArt.YELLOW)
 	var value := "%.2f" % (s.finish_ms / 1000.0) if s.is_finished() else str(server.left_of(s))
 	var f := TotemArt.bungee()
-	var fs := 19
-	while fs > 11 and f.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > num.size.x - 12.0:
-		fs -= 1
+	var fs := _fit(f, value, 19, 11, num.size.x - 12.0)
 	var base := Vector2(num.position.x, num.position.y + num.size.y * 0.5 + fs * 0.36)
 	if s.is_finished():
 		draw_string(f, base, value, HORIZONTAL_ALIGNMENT_RIGHT, num.size.x - 8.0, fs, TotemArt.INK)
 	else:
 		TotemArt.outlined(self, f, base, value, fs, TotemArt.CREAM, 5, TotemArt.INK, HORIZONTAL_ALIGNMENT_RIGHT, num.size.x - 8.0)
+
+
+## The largest size from [param from] down to [param least] at which
+## [param text] fits in [param width].
+static func _fit(f: Font, text: String, from: int, least: int, width: float) -> int:
+	var fs := from
+	while fs > least and f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > width:
+		fs -= 1
+	return fs
 
 
 func _level(level: int) -> String:

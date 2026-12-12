@@ -218,12 +218,12 @@ func _build() -> void:
 	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(back)
 	_stage = PlayUi.make_stage(self)
-	_world = TotemWorld.new(config, server)
+	_world = TotemWorld.new(config, server, LOCAL_SLOT)
 	_stage.add_child(_world)
 	_controller = CekihController.new()
 	_controller.position = CONTROLLER_POS
 	_stage.add_child(_controller)
-	_hud = TotemHud.new(config, server, _level_names)
+	_hud = TotemHud.new(config, server, _level_names, LOCAL_SLOT)
 	_stage.add_child(_hud)
 	_results = TotemResultView.new()
 	_results.visible = false

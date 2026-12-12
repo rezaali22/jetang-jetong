@@ -15,6 +15,7 @@ card_limit = 25
 countdown_from = 3
 count_step_seconds = 1.0
 max_players = 8
+tutorial_seconds = 5.0
 points_correct = 10
 points_wrong = -5
 score_min = 0

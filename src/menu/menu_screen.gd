@@ -40,6 +40,7 @@
 ##   --menu-view=cekih|cekih-play|cekih-right|cekih-wrong|cekih-result
 ##       CEKIH with P1-P4 and two bots, playing itself: the 3-2-1, then held
 ##       mid-round, on a right answer, on a wrong one, or on the results
+##   --menu-view=cekih-how        CEKIH's how-to-play card, held
 ##   --menu-view=meledak|meledak-play|meledak-sudden|meledak-result
 ##       MELEDAK Main Sendiri (P1 + ghosts): its 3-2-1, or playing itself
 ##       and held a moment in, in sudden death, or on the score screen;
@@ -47,10 +48,12 @@
 ##   --menu-view=meledak-how      MELEDAK's how-to-play card, held (Lawan
 ##       Bot's wording with --menu-bot)
 ##   --menu-view=totem|totem-play|totem-wrong|totem-finish|totem-stop|totem-result
-##       TOTEM Main Sendiri (P1 + 7 mixed bots; with --menu-bot, 7 bots at
-##       that level): its 3-2-1, or playing itself (P1 too) and held a
+##       TOTEM Main Sendiri (P1 alone; with --menu-bot, Lawan Bot: one bot
+##       at that level): its 3-2-1, or playing itself (P1 too) and held a
 ##       moment in, on a wrong press, on the first finish, on STOP, or on
 ##       the results
+##   --menu-seats=<2..8>          TOTEM with that many seats, bots standing
+##       in for the other players (the multiplayer layout)
 ##   --menu-view=totem-how        TOTEM's how-to-play card, held
 ##   --menu-pick=<minigame id>    marked on the picker (screenshots)
 ##   --menu-view=intro-maze|intro-bomb|ready-1|ready-2|ready-3
@@ -146,8 +149,12 @@ var _cekih: CekihView
 var _meledak: MeledakView
 ## MELEDAK's how-to-play card, between its title intro and Get Ready.
 var _tutorial: MeledakTutorial
+## CEKIH's how-to-play card, between its title intro and Get Ready.
+var _cekih_how: CekihTutorial
 ## TOTEM (containers on cargo ships): covers the menu like CEKIH.
 var _totem: TotemView
+## Dev: TOTEM with this many seats, bots for the others (0: the mode's own field).
+var _dev_seats := 0
 ## TOTEM's how-to-play card, between its title intro and Get Ready.
 var _totem_how: TotemTutorial
 ## The pages under CEKIH, hidden and stopped while it covers them, with the
@@ -247,6 +254,8 @@ func _ready() -> void:
 			if bot_config.difficulty_ids.has(bot_id):
 				_bot_choice.difficulty = bot_id
 				dev_bot = true
+		elif arg.begins_with("--menu-seats="):
+			_dev_seats = clampi(int(arg.get_slice("=", 1)), 0, 8)
 		elif arg.begins_with("--menu-char="):
 			var char_id := arg.get_slice("=", 1)
 			if char_config.ids.has(char_id):
@@ -290,6 +299,12 @@ func _ready() -> void:
 			_open_cekih(CekihServer.with_field(cekih_config, 4, 2, 1, rng))
 			if view != "cekih":
 				_cekih.show_demo.call_deferred(view.get_slice("-", 1), rng.randi())
+		"cekih-how":
+			_open_picker(tr("UI_MENU_SOLO"))
+			_picker.visible = false
+			_fade_music(false)
+			_open_cekih_how(CekihView.MINIGAME_ID)
+			_cekih_how.hold = true
 		"meledak", "meledak-play", "meledak-sudden", "meledak-result":
 			_open_meledak_picker(dev_bot)
 			_picker.visible = false
@@ -606,7 +621,7 @@ func _close_picker() -> void:
 ## Ready, then the round. Until each minigame is built, the round is the
 ## tap-race stand-in (CEKIH is built: [CekihView]).
 func _on_minigame_chosen(id: String) -> void:
-	if _round or _cekih or _meledak or _totem or _title_intro or _tutorial or _totem_how or _get_ready or not _picker:
+	if _round or _cekih or _meledak or _totem or _title_intro or _tutorial or _cekih_how or _totem_how or _get_ready or not _picker:
 		return
 	_last_minigame = id
 	settings.vibrate()
@@ -622,6 +637,8 @@ func _open_title_intro(id: String, look: MinigameIntroConfig.Look) -> void:
 	_title_intro.finished.connect(func() -> void:
 		if id == MeledakView.MINIGAME_ID:
 			_open_tutorial(id)
+		elif id == CekihView.MINIGAME_ID:
+			_open_cekih_how(id)
 		elif id == TotemView.MINIGAME_ID:
 			_open_totem_how(id)
 		else:
@@ -636,6 +653,17 @@ func _open_tutorial(id: String) -> void:
 	_tutorial.finished.connect(func() -> void: _open_get_ready(id, intro_config.pick_get_ready(rng)))
 	_tutorial.back.connect(_leave_pre_round)
 	_on_top(_tutorial)
+	if _title_intro:
+		_title_intro.queue_free()
+		_title_intro = null
+
+
+## CEKIH's how-to-play card, held long enough to read, then Get Ready.
+func _open_cekih_how(id: String) -> void:
+	_cekih_how = CekihTutorial.new(cekih_config)
+	_cekih_how.finished.connect(func() -> void: _open_get_ready(id, intro_config.pick_get_ready(rng)))
+	_cekih_how.back.connect(_leave_pre_round)
+	_on_top(_cekih_how)
 	if _title_intro:
 		_title_intro.queue_free()
 		_title_intro = null
@@ -663,6 +691,9 @@ func _open_get_ready(id: String, stream: VideoStream) -> void:
 	if _tutorial:
 		_tutorial.queue_free()
 		_tutorial = null
+	if _cekih_how:
+		_cekih_how.queue_free()
+		_cekih_how = null
 	if _totem_how:
 		_totem_how.queue_free()
 		_totem_how = null
@@ -721,14 +752,20 @@ func _open_meledak() -> void:
 	_fade_music(false)
 
 
-## TOTEM, straight to its 3-2-1: Lawan Bot plays seven bots at the picked
-## level, Main Sendiri the prototype's 8-player simulation (P1 plus seven
-## bots, two Jago, three Sedang, two Santai). It brings its own music.
+## TOTEM, straight to its 3-2-1: Lawan Bot plays one bot at the picked
+## level, Main Sendiri is P1 alone against the clock. It brings its own
+## music. [member _dev_seats] (dev) fills that many seats with bots instead.
 func _open_totem() -> void:
 	var names := PackedStringArray()
 	for d in bot_config.difficulty_ids:
 		names.append(tr(BotConfig.difficulty_key(d)))
-	_totem = TotemView.new(totem_config, TotemServer.for_match(totem_config, bot_config, _picker_bot, rng), names)
+	var server := TotemServer.for_match(totem_config, bot_config, _picker_bot, rng)
+	if _dev_seats > 1:
+		var levels := PackedInt32Array()
+		for i in _dev_seats - 1:
+			levels.append(i % maxi(1, bot_config.difficulty_ids.size()))
+		server = TotemServer.with_field(totem_config, 1, levels, rng)
+	_totem = TotemView.new(totem_config, server, names)
 	_totem.left.connect(_close_round)
 	_on_top(_totem)
 	if _get_ready:
@@ -775,11 +812,12 @@ func _open_meledak_picker(bot: bool) -> void:
 
 ## Back from the title intro or Get Ready: to the picker.
 func _leave_pre_round() -> void:
-	for page: Control in [_title_intro, _tutorial, _totem_how, _get_ready]:
+	for page: Control in [_title_intro, _tutorial, _cekih_how, _totem_how, _get_ready]:
 		if page:
 			_dismiss(page)
 	_title_intro = null
 	_tutorial = null
+	_cekih_how = null
 	_totem_how = null
 	_get_ready = null
 	_fade_music(true)
@@ -1186,6 +1224,8 @@ func _go_back(from_system: bool) -> void:
 		_get_ready.handle_back()
 	elif _tutorial:
 		_tutorial.handle_back()
+	elif _cekih_how:
+		_cekih_how.handle_back()
 	elif _totem_how:
 		_totem_how.handle_back()
 	elif _title_intro:

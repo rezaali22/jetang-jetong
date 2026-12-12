@@ -126,10 +126,10 @@ func _init(p_config: TotemConfig, p_seats: Array[Seat], rng: RandomNumberGenerat
 	_bot_at.fill(INF)
 
 
-## The usual field: the player as P1 plus seven bots. Lawan Bot
-## ([param bot_setup] set): [member TotemConfig.bot_count] bots at the picked
-## difficulty. Main Sendiri (null): the prototype's 8-player simulation,
-## bots at [member TotemConfig.simulation_levels].
+## A single-device field, the player as P1. Lawan Bot ([param bot_setup]
+## set): [member TotemConfig.bot_count] bots (one) at the picked difficulty.
+## Main Sendiri (null): the player alone, plus any bots in
+## [member TotemConfig.simulation_levels] (none by default).
 static func for_match(p_config: TotemConfig, bots: BotConfig, bot_setup: BotMatchSetup,
 		rng: RandomNumberGenerator = null) -> TotemServer:
 	var levels := PackedInt32Array()

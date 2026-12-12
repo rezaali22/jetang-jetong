@@ -4,6 +4,8 @@
 ## the left, and the "HASIL" card on the right listing every seat by place
 ## (finish time, or containers left, and misses). A line under the card says
 ## a tap goes back to the game picker (the view decides when taps count).
+## Alone (Main Sendiri) there is nobody to beat: the title is "SELESAI!"
+## with the time, or "WAKTU HABIS!" with the containers left (and nobody dances).
 ##
 ## Display only: the view hands it the standings.
 ##
@@ -35,6 +37,8 @@ var _level_names := PackedStringArray()
 var _backdrop := ""
 var _shown_at := 0.0
 var _tap := false
+## One seat: the player alone against the clock.
+var _solo := false
 
 
 func _init() -> void:
@@ -50,9 +54,10 @@ func show_standings(standings: Array[TotemServer.Seat], total: int, level_names:
 	_total = total
 	_level_names = level_names
 	_backdrop = backdrop
+	_solo = standings.size() == 1
 	_champs.clear()
 	for s in standings:
-		if s.rank == 1:
+		if s.rank == 1 and (not _solo or s.is_finished()):
 			_champs.append(s)
 	_shown_at = clock
 	_tap = false
@@ -113,7 +118,7 @@ func _draw_confetti(_e: float) -> void:
 func _draw_title(e: float) -> void:
 	var k := clampf(e / 0.55, 0.0, 1.0)
 	var s := lerpf(3.0, 1.0, _ease_back(k))
-	var title := tr("TOTEM_TIE") if _champs.size() > 1 else tr("TOTEM_WINS") % (_champs[0].label if not _champs.is_empty() else "")
+	var title := _title()
 	var f := TotemArt.baloo(800)
 	var fs := 74
 	while fs > 36 and f.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > TITLE.size.x:
@@ -128,10 +133,33 @@ func _draw_title(e: float) -> void:
 	draw_string_outline(f, base, title, HORIZONTAL_ALIGNMENT_CENTER, TITLE.size.x, fs, 12, Color(TotemArt.PURPLE_DEEP, a))
 	draw_string(f, base, title, HORIZONTAL_ALIGNMENT_CENTER, TITLE.size.x, fs, Color(TotemArt.GOLD, a))
 	draw_set_transform(stage)
-	var sub := tr("TOTEM_SUB_TIE") if _champs.size() > 1 else (tr("TOTEM_SUB_FINISH") if not _champs.is_empty() and _champs[0].is_finished() else tr("TOTEM_SUB_LEFT"))
+	var sub := _subtitle()
 	var sans := TotemArt.open_sans(700)
 	draw_string(sans, Vector2(TITLE.position.x, 158 + 2), sub, HORIZONTAL_ALIGNMENT_CENTER, TITLE.size.x, 17, TotemArt.INK)
 	draw_string(sans, Vector2(TITLE.position.x, 158), sub, HORIZONTAL_ALIGNMENT_CENTER, TITLE.size.x, 17, Color("ede6fa"))
+
+
+## "P1 MENANG!", "JUARA BARENG!", or alone "SELESAI!" / "WAKTU HABIS!".
+func _title() -> String:
+	if _solo:
+		return tr("TOTEM_FINISH") if not _rows.is_empty() and _rows[0].is_finished() else tr("TOTEM_TIME_UP")
+	if _champs.size() > 1:
+		return tr("TOTEM_TIE")
+	return tr("TOTEM_WINS") % (_champs[0].label if not _champs.is_empty() else "")
+
+
+## The line under the title: why they won, or alone the time or what is left.
+func _subtitle() -> String:
+	if _solo:
+		if _rows.is_empty():
+			return ""
+		var me := _rows[0]
+		if me.is_finished():
+			return tr("TOTEM_SOLO_DONE_SUB") % [_total, "%.2f" % (me.finish_ms / 1000.0)]
+		return tr("TOTEM_SOLO_LEFT_SUB") % (_total - me.cleared)
+	if _champs.size() > 1:
+		return tr("TOTEM_SUB_TIE")
+	return tr("TOTEM_SUB_FINISH") if not _champs.is_empty() and _champs[0].is_finished() else tr("TOTEM_SUB_LEFT")
 
 
 func _draw_champs() -> void:
